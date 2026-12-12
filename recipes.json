@@ -202,7 +202,7 @@
         },
         {
           "name": "ドリフトチューニングキット",
-          "description": "ドリフト関係",
+          "description": "ドリフト関係 ドリフト向けの数値にまとめて書き換える",
           "materials": [
             {
               "name": "スチール",
@@ -449,6 +449,54 @@
             {
               "name": "金属スクラップ",
               "amount": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "タイヤ",
+      "recipes": [
+        {
+          "name": "スリックタイヤ",
+          "description": "グリップを 2.8〜3.0 にする",
+          "highlight": true,
+          "materials": [
+            {
+              "name": "銅",
+              "amount": 150
+            },
+            {
+              "name": "ゴム",
+              "amount": 150
+            }
+          ]
+        },
+        {
+          "name": "セミスリックタイヤ",
+          "description": "グリップを 2.4〜2.6 にする",
+          "materials": [
+            {
+              "name": "銅",
+              "amount": 150
+            },
+            {
+              "name": "ゴム",
+              "amount": 150
+            }
+          ]
+        },
+        {
+          "name": "オフロードタイヤ",
+          "description": "土や砂の上で滑りにくくなる",
+          "materials": [
+            {
+              "name": "銅",
+              "amount": 150
+            },
+            {
+              "name": "ゴム",
+              "amount": 150
             }
           ]
         }
