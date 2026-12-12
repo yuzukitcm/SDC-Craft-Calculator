@@ -1006,15 +1006,16 @@ function quoteCalculation(rows){
 let quoteRows=[],quoteCategoryFilter=null,adminQuoteFilter=null;
 // 計算機全体の切替。クラフトと見積の入力状態は独立して保持する。
 function showPublicTab(tab){
- const quote=tab==='quote';
- $('viewer').hidden=quote||!data;$('quoteViewer').hidden=!quote;
- $('load').hidden=quote||Boolean(data);
- $('tabCraft').setAttribute('aria-pressed',String(!quote));$('tabQuote').setAttribute('aria-pressed',String(quote));
- $('publicRecipeRefresh').hidden=quote||!data;
- $('craft-heading').textContent=quote?'見積もり計算':activeMode==='hidden'?'黒市民専用クラフト一覧':'クラフト一覧';
- $('calculatorTitle').textContent=quote?'見積計算機':'クラフト素材計算機';
- document.title=quote?'SDC | 見積計算機':'SDC | クラフト素材計算機';
+ const craft=tab==='craft',quote=tab==='quote',coin=tab==='coin';
+ $('viewer').hidden=!craft||!data;$('quoteViewer').hidden=!quote;$('coinViewer').hidden=!coin;
+ $('load').hidden=!craft||Boolean(data);
+ $('tabCraft').setAttribute('aria-pressed',String(craft));$('tabQuote').setAttribute('aria-pressed',String(quote));$('tabCoin').setAttribute('aria-pressed',String(coin));
+ $('publicRecipeRefresh').hidden=!craft||!data;
+ $('craft-heading').textContent=coin?'コイン計算':quote?'見積もり計算':activeMode==='hidden'?'黒市民専用クラフト一覧':'クラフト一覧';
+ $('calculatorTitle').textContent=coin?'コイン計算機':quote?'見積計算機':'クラフト素材計算機';
+ document.title='SDC | '+$('calculatorTitle').textContent;
  if(quote){renderQuoteCatalog();updateQuote();}
+ if(coin)updateCoin();
 }
 function quoteCategoryNames(d){return Array.isArray(d?.quoteCategories)?d.quoteCategories:[];}
 function quoteItemCategory(item){return item?.category||'';}
@@ -1122,12 +1123,57 @@ function renderQuoteDetails(result){
   wrap.append(name,amount,remove);root.append(wrap);
  }
 }
+// コインは1会計ごとに150万円につき1枚、最大20枚。整数演算で切り捨て。
+const COIN_UNIT=1500000n,COIN_MAX=20n;
+function coinAmount(raw){
+ const value=String(raw??'').normalize('NFKC').trim();
+ if(!value)return 0n;
+ if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value))return null;
+ return BigInt(value.replace(/,/g,''));
+}
+function coinCalculation(amount){
+ const earned=amount/COIN_UNIT,count=earned>COIN_MAX?COIN_MAX:earned;
+ return {count,capped:count===COIN_MAX,next:count===COIN_MAX?null:(count+1n)*COIN_UNIT-amount};
+}
+function updateCoin(){
+ const input=$('coinAmount'),amount=coinAmount(input.value),valid=amount!==null;
+ const result=valid?coinCalculation(amount):null;
+ $('coinInputError').textContent=valid?'':'0以上の整数の円金額を入力してください。';
+ input.setAttribute('aria-invalid',String(!valid));
+ $('coinCount').textContent=valid?fmt(result.count):'—';
+ const progress=$('coinProgress');progress.setAttribute('aria-valuenow',String(result?.count??0n));
+ for(const [i,dot] of Array.from(progress.children).entries())dot.classList.toggle('earned',valid&&BigInt(i)<result.count);
+ $('coinNext').textContent=!valid?'会計金額を確認してください。':result.capped?'お渡しは20枚まで': 'あと '+fmt(result.next)+' 円で'+fmt(result.count+1n)+'枚';
+ $('coinLimit').hidden=!result?.capped;
+ $('coinCopy').disabled=!valid||!input.value.trim();
+ $('coinCopyStatus').textContent='';$('coinCopyFallback').hidden=true;
+ const q=quoteCalculation(quoteRows),available=quoteRows.length>0&&q.invalid===0;
+ $('coinUseQuote').disabled=!available;
+ $('coinQuoteHint').textContent=available?'現在の見積もり合計：'+fmt(q.total)+' 円':'見積計算で項目を選ぶと、会計金額に取り込めます。';
+}
+async function copyCoin(){
+ const amount=coinAmount($('coinAmount').value);if(amount===null||!$('coinAmount').value.trim())return;
+ const text='【SDC コイン計算】\n会計金額：'+fmt(amount)+' 円\nお渡しコイン：'+fmt(coinCalculation(amount).count)+' 枚';
+ try{await navigator.clipboard.writeText(text);$('coinCopyStatus').textContent='計算結果をコピーしました。';}
+ catch{$('coinCopyFallback').hidden=false;$('coinCopyText').value=text;$('coinCopyText').focus();$('coinCopyText').select();$('coinCopyStatus').textContent='選択した文字をコピーしてください。';}
+}
+function initCoin(){
+ $('tabCoin').onclick=()=>showPublicTab('coin');
+ const input=$('coinAmount');
+ input.oninput=updateCoin;
+ input.onblur=()=>{const amount=coinAmount(input.value);if(amount!==null&&input.value.trim())input.value=fmt(amount);};
+ $('coinUseQuote').onclick=()=>{const q=quoteCalculation(quoteRows);if(quoteRows.length&&!q.invalid){input.value=fmt(q.total);updateCoin();}};
+ $('coinReset').onclick=()=>{input.value='';updateCoin();input.focus();};
+ $('coinCopy').onclick=copyCoin;
+ const progress=$('coinProgress');for(let i=0;i<Number(COIN_MAX);i++)progress.append(el('span','coin-dot'));
+ updateCoin();
+}
 function initQuote(){
  $('tabCraft').onclick=()=>showPublicTab('craft');$('tabQuote').onclick=()=>showPublicTab('quote');
  $('quoteToggleDetails').onclick=()=>{const p=$('quoteDetails');p.hidden=!p.hidden;$('quoteToggleDetails').setAttribute('aria-expanded',String(!p.hidden));};
  $('quoteAddManual').onclick=()=>{quoteRows.push({name:'',price:'',qty:'1'});renderQuoteRows();$('quoteRows').lastElementChild?.querySelector('input')?.focus();};
  $('quoteReset').onclick=()=>{quoteRows=[];renderQuoteCatalog();renderQuoteRows();};$('quoteCopy').onclick=copyQuote;
- renderQuoteCatalog();renderQuoteRows();
+ renderQuoteCatalog();renderQuoteRows();initCoin();
 }
 function checkQuoteCategory(d,raw,old=''){
  const n=String(raw??'').trim();
