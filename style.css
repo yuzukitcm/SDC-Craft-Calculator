@@ -27,3 +27,66 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .footer-brand{font-style:italic;font-size:17px;letter-spacing:-.7px;font-weight:900;color:var(--ice);margin-right:6px}.footer-divider{color:#4588cc;margin:0 8px}
 @media(max-width:800px){.sdc-hero{padding:0 12px}.hero-inner{grid-template-columns:minmax(0,1fr) minmax(120px,43%);min-height:190px}.hero-art{min-height:190px;background-position:center,49% 30%}.hero-copy{padding:22px 4px}.wordmark-text{font-size:49px}.wing{width:28px;height:25px}.wordmark-sub{font-size:8px;letter-spacing:1.3px}.hero-kicker{font-size:9px;letter-spacing:1px;margin-top:12px}.hero-copy h1{font-size:clamp(19px,4vw,27px)}.hero-description{font-size:12px}}
 @media(max-width:430px){.hero-inner{grid-template-columns:minmax(0,1fr) 43%;min-height:174px}.hero-art{min-height:174px;background-position:center,50% 34%;background-size:cover,auto 112%}.wordmark-text{font-size:40px;letter-spacing:-3px}.wing{width:24px;height:21px}.wordmark-line{gap:4px}.wordmark-sub{font-size:7px;letter-spacing:1px}.hero-copy h1{font-size:19px}.hero-kicker{font-size:8px;letter-spacing:.6px}.hero-description{font-size:11px}}
+
+
+/* クラフト一覧だけを独立スクロール。右の集計・操作ボタンは固定する。
+   管理画面は従来どおりページ全体をスクロールできる。 */
+#viewer .craft-list{display:flex;flex-direction:column;min-width:0;min-height:0}
+#viewer .craft-heading{flex:none;padding-bottom:8px}
+#viewer #recipes{min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 8px 12px 2px;scrollbar-width:thin;scrollbar-color:#3277b4 #0b1928}
+#viewer #recipes:focus-visible{outline:2px solid var(--ice);outline-offset:2px;border-radius:6px}
+#viewer #recipes .category:first-child{margin-top:12px}
+#viewer #totals{min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#3277b4 #0b1928}
+#viewer .summary{min-width:0}
+#viewer #copyStatus:empty{display:none}
+
+/* PC：ヘッダーと右パネルを画面内に収める。レシピ数が増えてもページは動かない。 */
+@media (min-width:801px) and (min-height:500px){
+ body:has(#viewer:not([hidden])){height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+ body:has(#viewer:not([hidden])) .sdc-hero{flex:none}
+ body:has(#viewer:not([hidden])) .hero-inner{min-height:0;height:clamp(140px,24vh,238px)}
+ body:has(#viewer:not([hidden])) .hero-art{min-height:0}
+ body:has(#viewer:not([hidden])) .hero-copy{padding:12px 16px 12px 4px}
+ body:has(#viewer:not([hidden])) .wordmark-text{font-size:clamp(42px,7vh,72px)}
+ body:has(#viewer:not([hidden])) .hero-kicker{margin-top:9px}
+ body:has(#viewer:not([hidden])) .hero-copy h1{font-size:clamp(20px,3.7vh,36px)}
+ body:has(#viewer:not([hidden])) main{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;padding-top:18px;padding-bottom:12px;overflow:hidden}
+ body:has(#viewer:not([hidden])) footer{flex:none;padding:5px 12px;font-size:10px}
+ #viewer{flex:1;min-height:0;display:flex;flex-direction:column}
+ #viewer .layout{flex:1;min-height:0;align-items:stretch}
+ #viewer .craft-list{height:100%;overflow:hidden}
+ #viewer #recipes{flex:1}
+ #viewer .summary{position:static;align-self:start;max-height:100%;min-height:0;grid-template-rows:auto auto auto auto minmax(0,auto) auto auto auto auto;gap:10px}
+}
+@media (min-width:801px) and (min-height:500px) and (max-height:780px){
+ body:has(#viewer:not([hidden])) .hero-inner{height:clamp(120px,22vh,170px)}
+ body:has(#viewer:not([hidden])) .hero-copy{padding:6px 12px 6px 4px}
+ body:has(#viewer:not([hidden])) .hero-copy h1{font-size:clamp(18px,3.4vh,26px)}
+ body:has(#viewer:not([hidden])) .wordmark-text{font-size:clamp(32px,6.2vh,48px)}
+ body:has(#viewer:not([hidden])) .wordmark-sub{margin-top:3px;font-size:9px}
+ body:has(#viewer:not([hidden])) .hero-kicker{margin-top:6px;font-size:9px}
+ body:has(#viewer:not([hidden])) .hero-description{font-size:11px}
+ body:has(#viewer:not([hidden])) .wing{height:25px;width:32px}
+ body:has(#viewer:not([hidden])) main{padding-top:10px;padding-bottom:8px}
+ body:has(#viewer:not([hidden])) footer{display:none}
+ #viewer .summary{padding:12px;gap:6px}
+ #viewer .summary h2{font-size:18px}
+ #viewer .summary .stat{padding:4px 9px;font-size:13px}
+ #viewer .summary button{min-height:36px;padding:6px 10px}
+ #viewer .summary .total strong{font-size:20px}
+ #viewer .summary .material{padding:6px 0}
+ #viewer .summary .empty{padding:8px 2px}
+}
+@media (min-width:801px) and (min-height:500px) and (max-height:580px){
+ body:has(#viewer:not([hidden])) .hero-inner{height:100px}
+ body:has(#viewer:not([hidden])) .hero-kicker,body:has(#viewer:not([hidden])) .hero-description{display:none}
+ #viewer .summary .eyebrow{display:none}
+ #viewer .summary{grid-template-rows:0 auto auto auto minmax(0,auto) auto auto auto auto;gap:4px;padding:9px}
+}
+/* スマホ・極端に低い画面：一覧を独立スクロールさせつつ、
+   集計欄が画面外に切れて操作不能にならないよう通常のページスクロールも許可。 */
+@media (max-width:800px),(max-height:499px){
+ #viewer #recipes{max-height:52vh;max-height:52dvh}
+ #viewer #totals{max-height:35vh;max-height:35dvh}
+ #viewer .summary{position:static}
+}
