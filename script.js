@@ -632,7 +632,10 @@ function ocrDistance(a,b){
  return row[b.length];
 }
 function matchRegisteredName(raw,known){
- const key=ocrComparisonKey(raw);if(!key)return {kind:'empty',name:'',suggestions:[]};
+ const key=ocrComparisonKey(String(raw??'').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''));if(!key)return {kind:'empty',name:'',suggestions:[]};
+ const aliasKey=key.replace(/[\s・]/g,'');
+ const aliases={'ぶらすてっく':'プラスチック','ぶらすちっく':'プラスチック','ぷらすてっく':'プラスチック','ぷらすていっく':'プラスチック'};
+ const alias=aliases[aliasKey];if(alias&&known.includes(alias))return {kind:'near',name:alias,suggestions:[alias]};
  const exact=known.filter(n=>ocrComparisonKey(n)===key);
  if(exact.length===1)return {kind:'exact',name:exact[0],suggestions:[]};
  if(exact.length>1)return {kind:'ambiguous',name:'',suggestions:exact};
@@ -788,8 +791,8 @@ async function scanOCR(){
  try{
   const prepared=await prepareOCRImage(file,ocrCrop);const bytes=await prepared.arrayBuffer();const partBytes=ocrPartCrop?await (await prepareOCRImage(file,ocrPartCrop)).arrayBuffer():null;if(job!==ocrJob)return;
   const frame=el('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.title='画像文字認識';ocrFrame=frame;
-  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,partBytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data),knownParts:[...new Set([...allCategories(data).flatMap(c=>c.recipes.map(r=>r.name)),...materialNames(data)])]},'*',partBytes?[bytes,partBytes]:[bytes]);};
-  frame.src='ocr-frame.html?v=4';document.body.append(frame);
+  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,partBytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data),tightCrop:$('ocrMode').value==='game'&&ocrCrop?.x===.424&&ocrCrop?.w===.194,knownParts:[...new Set([...allCategories(data).flatMap(c=>c.recipes.map(r=>r.name)),...materialNames(data)])]},'*',partBytes?[bytes,partBytes]:[bytes]);};
+  frame.src='ocr-frame.html?v=5';document.body.append(frame);
   ocrTimer=setTimeout(()=>{if(job===ocrJob){stopOCR();$('ocrStatus').textContent='読み取りがタイムアウトしました。画像を小さくするか、文字を手入力してください。';}},180000);
  }catch(e){if(job===ocrJob){stopOCR();$('ocrStatus').textContent='画像を読み込めませんでした。';}}
 }
@@ -810,8 +813,8 @@ function applyOCR(){
  }catch(e){$('ocrStatus').textContent=e.message;}
 }
 // 範囲指定・拡大・明暗補正は端末内。画像の素材欄以外をOCRに渡さない。
-function defaultOCRCrop(mode){return mode==='game'?{x:.39,y:.52,w:.25,h:.23}:null;}
-function defaultOCRPartCrop(mode){return mode==='game'?{x:.424,y:.373,w:.19,h:.03}:null;}
+function defaultOCRCrop(mode){return mode==='game'?{x:.424,y:.559,w:.194,h:.18}:null;}
+function defaultOCRPartCrop(mode){return mode==='game'?{x:.425,y:.377,w:.19,h:.024}:null;}
 function showOCRCrop(){
  for(const [id,box] of [['ocrSelection',ocrCrop],['ocrPartSelection',ocrPartCrop]]){
   const mark=$(id);mark.hidden=!box;

@@ -10,7 +10,10 @@ function ocrDistance(a,b){
  return row[b.length];
 }
 function matchRegisteredName(raw,known){
- const key=ocrComparisonKey(raw);if(!key)return {kind:'empty',name:'',suggestions:[]};
+ const key=ocrComparisonKey(String(raw??'').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,''));if(!key)return {kind:'empty',name:'',suggestions:[]};
+ const aliasKey=key.replace(/[\s・]/g,'');
+ const aliases={'ぶらすてっく':'プラスチック','ぶらすちっく':'プラスチック','ぷらすてっく':'プラスチック','ぷらすていっく':'プラスチック'};
+ const alias=aliases[aliasKey];if(alias&&known.includes(alias))return {kind:'near',name:alias,suggestions:[alias]};
  const exact=known.filter(n=>ocrComparisonKey(n)===key);
  if(exact.length===1)return {kind:'exact',name:exact[0],suggestions:[]};
  if(exact.length>1)return {kind:'ambiguous',name:'',suggestions:exact};
@@ -37,19 +40,32 @@ function section(source,x,y,w,h,variant='soft',pad=12){
  }
  ctx.putImageData(p,pad,pad);return c;
 }
-// 数字側の行を明るい画素の横方向投影で検出する。罫線・背景・空白は除外。
-function numericBands(source){
- const w=source.width,h=source.height,x=Math.floor(w*.77),right=Math.ceil(w*.95),cw=right-x;
+// 左右の文字を別々に検出。素材名の行があれば、数字のOCRに失敗しても候補を残す。
+function textBands(source,x0,x1,kind){
+ const w=source.width,h=source.height,x=Math.round(w*x0),cw=Math.max(1,Math.round(w*x1)-x);
  const d=source.getContext('2d',{willReadFrequently:true}).getImageData(x,0,cw,h).data;
  const spans=[];let start=-1,last=-1;
- const min=Math.max(2,Math.round(cw*.018)),max=Math.round(cw*.76),gap=Math.max(2,Math.round(w*.003));
+ const gap=Math.max(2,Math.round(w*.006)),min=Math.max(2,Math.round(w*.003));
  for(let y=0;y<h;y++){
   let count=0;
-  for(let i=0;i<cw;i++){const k=(y*cw+i)*4;if(Math.max(d[k],d[k+1],d[k+2])>65)count++;}
-  if(count>=min&&count<max){if(start<0||y-last>gap){if(start>=0)spans.push([start,last]);start=y;}last=y;}
+  for(let i=0;i<cw;i++){const k=(y*cw+i)*4,r=d[k],g=d[k+1],b=d[k+2],peak=Math.max(r,g,b),low=Math.min(r,g,b);
+   if(kind==='name'?(peak>65&&peak-low<48):(peak>58&&(r-g>14||peak-low<42)))count++;
+  }
+  if(count>=min&&count<cw*.70){
+   if(start<0||y-last>gap){if(start>=0)spans.push([start,last]);start=y;}last=y;
+  }
  }
  if(start>=0)spans.push([start,last]);
- return spans.filter(([a,b])=>b-a+1>=Math.max(3,w*.008)&&b-a+1<=Math.max(12,w*.075)).slice(0,30);
+ return spans.filter(([a,b])=>b-a+1>=Math.max(3,w*.009)&&b-a+1<=Math.max(15,w*.085)).slice(0,30);
+}
+function combineBands(names,nums,w){
+ const out=names.map(([a,b])=>({a,b,name:true,num:false}));
+ for(const [a,b] of nums){
+  const center=(a+b)/2;const hit=out.find(r=>Math.abs((r.a+r.b)/2-center)<w*.04);
+  if(hit){hit.a=Math.min(hit.a,a);hit.b=Math.max(hit.b,b);hit.num=true;}
+  else out.push({a,b,name:false,num:true});
+ }
+ return out.sort((a,b)=>a.a-b.a).slice(0,30);
 }
 function numberPair(text){
  const cleaned=String(text||'').normalize('NFKC').replace(/\s+/g,'').replace(/,/g,'');
@@ -64,7 +80,11 @@ function choosePair(a,b){
 function editDistance(a,b){let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=0;i<a.length;i++){const n=[i+1];for(let j=0;j<b.length;j++)n.push(Math.min(n[j]+1,row[j+1]+1,row[j]+(a[i]===b[j]?0:1)));row=n;}return row[b.length];}
 function nameResult(results,known){
  const exact=new Map(known.map(n=>[normalize(n),n]));
- const names=results.map(r=>({text:String(r.text||'').normalize('NFKC').replace(/\r?\n/g,' ').trim().replace(/^[・●○▪■\s-]+/,'').trim(),confidence:Number(r.confidence)||0})).filter(r=>/[\p{L}]/u.test(r.text)&&!/所持|労働|素材不足|^素材$|^必要数$/.test(r.text));
+ const names=results.flatMap(r=>{
+  const text=String(r.text||'').normalize('NFKC').replace(/\r?\n/g,' ').trim().replace(/^[・●○▪■\s-]+/,'').trim();
+  const jp=text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー][\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー\s]+/gu)||[];
+  return [...new Set([text,...jp.map(s=>s.trim())])].map(text=>({text,confidence:Number(r.confidence)||0}));
+ }).filter(r=>/[\p{L}]/u.test(r.text)&&!/所持|労働|素材不足|^素材$|^必要数$/.test(r.text));
  const matches=[...new Set(names.map(n=>exact.get(normalize(n.text))).filter(Boolean))];
  if(matches.length===1)return {name:matches[0],note:''};
  if(matches.length>1)return {name:'',note:'素材名の候補が一致しません：'+matches.join(' / ')};
@@ -78,7 +98,7 @@ function nameResult(results,known){
 }
 window.addEventListener('message',async e=>{
  if(started||e.source!==parent||e.data?.kind!=='sdc-ocr-start')return;
- started=true;const {job,bytes,partBytes,type,mode}=e.data;
+ started=true;const {job,bytes,partBytes,type,mode,tightCrop}=e.data;
  const known=Array.isArray(e.data.known)?e.data.known.filter(n=>typeof n==='string').slice(0,2000):[];
  let partName='',partNote='';
  const send=(kind,extra={})=>parent.postMessage({kind,job,...(kind==='sdc-ocr-result'?{partName,partNote}:{}),...extra},e.origin);
@@ -105,22 +125,35 @@ window.addEventListener('message',async e=>{
   const file=new Blob([bytes],{type});
   if(mode!=='game'){stage='画像全体を読み取り中…';const result=await read(file,6);send('sdc-ocr-result',{text:result.text||''});return;}
   image=await createImageBitmap(file);const src=canvas(image.width,image.height),ctx=src.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
-  const w=src.width,h=src.height,bands=numericBands(src),rows=[],raw=[];
+  const w=src.width,h=src.height,left=tightCrop?.005:.14,right=tightCrop?.78:.75,names=textBands(src,left,right-.08,'name'),nums=textBands(src,right,.985,'number'),bands=combineBands(names,nums,w),rows=[],raw=[];
   structured=true;
-  for(const [i,[a,b]] of bands.entries()){
+  for(const [i,{a,b,name:hasName,num:hasNum}] of bands.entries()){
    send('sdc-ocr-progress',{stage:'素材行 '+(i+1)+' / '+bands.length+' を照合中…',progress:i/Math.max(1,bands.length)});
    const height=b-a+1,padding=Math.max(4,Math.round(height*.26)),y=Math.max(0,a-padding),rh=Math.min(h-y,height+padding*2);
-   const n1=await read(section(src,w*.74,y,w*.22,rh,'soft'),7,'0123456789/,');
-   const n2=await read(section(src,w*.74,y,w*.22,rh,'hard'),7,'0123456789/,');
+   const n1=await read(section(src,w*right,y,w*(.99-right),rh,'soft'),7,'0123456789/,');
+   const n2=await read(section(src,w*right,y,w*(.99-right),rh,'hard'),7,'0123456789/,');
    const p1=numberPair(n1.text),p2=numberPair(n2.text);
    // 見出し・罫線は数字の比がない場合に候補にしない。片方で比を認識した行は確認対象。
-   if(!p1&&!p2)continue;
-   const count=choosePair(p1,p2);
+   if(!p1&&!p2&&!hasName)continue;
+   let count=choosePair(p1,p2);
+   if(!p1&&!p2){
+    const n3=await read(section(src,w*right,y,w*(.99-right),rh,'contrast'),8,'0123456789/,');
+    const p3=numberPair(n3.text);if(p3)count={amount:p3.amount,note:'別方式で必要数を認識。画像と照合してください。'};
+    else {
+     const ambiguous=[n1.text,n2.text,n3.text].map(t=>String(t||'').normalize('NFKC').replace(/\s+/g,'').match(/^07([1-9]\d{0,4})$/)?.[1]).filter(Boolean);
+     if(ambiguous.length>=2&&new Set(ambiguous).size===1)count={amount:Number(ambiguous[0]),note:'「/」が7と認識された可能性。必要数を必ず確認してください。'};
+    }
+   }
    const leftY=Math.max(0,a-Math.round(height*.5)),leftH=Math.min(h-leftY,height+Math.round(height*1.0));
-   const name1=await read(section(src,w*.12,leftY,w*.59,leftH,'soft'),7);
-   const name2=await read(section(src,w*.12,leftY,w*.59,leftH,'contrast'),7);
-   const n=nameResult([name1,name2],known);
-   raw.push((n.name||'（素材名不明）')+' '+(p1?.text||p2?.text||'?'));
+   const name1=await read(section(src,w*left,leftY,w*(right-left-.08),leftH,'soft'),7);
+   const name2=await read(section(src,w*left,leftY,w*(right-left-.08),leftH,'contrast'),7);
+   let n=nameResult([name1,name2],known);
+   if(!known.includes(n.name)){
+    const name3=await read(section(src,w*left,leftY,w*(right-left-.08),leftH,'hard'),7);
+    n=nameResult([name1,name2,name3],known);
+   }
+   if(!p1&&!p2&&!n.name&&!hasNum)continue;
+   raw.push((n.name||'（素材名不明）')+' '+(p1?.text||p2?.text||(count.amount?'?/ '+count.amount:'?')));
    rows.push({name:n.name,amount:count.amount,note:[n.note,count.note].filter(Boolean).join(' / ')});
   }
   // 全欄OCRも行い、数字行検出で取りこぼした可能性を利用者に通知する。
