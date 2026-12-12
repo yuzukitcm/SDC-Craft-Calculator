@@ -540,6 +540,25 @@
           ]
         }
       ]
+    },
+    {
+      "name": "その他",
+      "recipes": [
+        {
+          "name": "ダクトテープ",
+          "description": "1日1人10個まで販売できる",
+          "materials": [
+            {
+              "name": "ゴム",
+              "amount": 10
+            },
+            {
+              "name": "プラスチック",
+              "amount": 10
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
