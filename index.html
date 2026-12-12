@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=11"><script src="script.js?v=14" defer></script>
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=11"><script src="script.js?v=15" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -44,5 +44,5 @@
   </div>
   <p id="status" role="status" class="notice" hidden></p>
   <p id="publishInfo" class="muted" aria-live="polite"></p>
-</section><section class="panel weight-settings"><h3>素材重量の設定</h3><p class="muted">素材1個あたりの重量をグラム（g）で入力してください。例：500gなら「500」。使用画面ではkgに自動換算します。同じ素材名に共通で適用し、空欄は未設定、0は重量なしとして扱います。</p><div id="weightEditor"></div></section><div id="editor"></div><p class="muted">隠し機能は表示切り替えです。公開リポジトリに保存したレシピはソースを調べれば誰でも閲覧できます。機密情報は登録しないでください。</p></section>
+</section><section class="panel weight-settings"><h3>素材登録・重量の設定</h3><p class="muted">素材1個あたりの重量をグラム（g）で入力してください。例：500gなら「500」。使用画面ではkgに自動換算します。同じ素材名に共通で適用し、空欄は未設定、0は重量なしとして扱います。</p><div class="material-register"><label for="newMaterialName">新しい素材名<input id="newMaterialName" type="text" placeholder="例：銅" autocomplete="off"></label><button id="registerMaterial" type="button" class="primary">＋ 素材登録</button></div><p id="materialRegisterStatus" class="muted" role="status"></p><p class="muted">登録済みの素材は各パーツの素材名から選択できます。既存レシピの素材も自動で候補になります。</p><div id="weightEditor"></div></section><div id="editor"></div><p class="muted">隠し機能は表示切り替えです。公開リポジトリに保存したレシピはソースを調べれば誰でも閲覧できます。機密情報は登録しないでください。</p></section>
 </main><footer><span class="footer-brand">SDC</span> SHARK DOG CUSTOM <span class="footer-divider">/</span> CRAFT MATERIAL CALCULATOR</footer></body></html>

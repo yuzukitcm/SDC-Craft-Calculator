@@ -34,7 +34,24 @@ function formatKg(g){
 }
 function allCategories(d){return [...(d?.categories||[]),...(d?.hiddenCategories||[])];}
 function visibleCategories(d,mode=activeMode){return mode==='hidden'?(d?.hiddenCategories||[]):(d?.categories||[]);}
-function materialNames(d){return [...new Set(allCategories(d).flatMap(c=>c.recipes.flatMap(r=>r.materials.map(m=>String(m.name||'').trim()).filter(Boolean))))].sort((a,b)=>a.localeCompare(b,'ja'));}
+function materialNames(d){
+ const used=allCategories(d).flatMap(c=>c.recipes.flatMap(r=>r.materials.map(m=>String(m.name||'').trim()).filter(Boolean)));
+ const registered=Array.isArray(d?.materialCatalog)?d.materialCatalog:[];
+ const weighted=Object.keys(d?.materialWeights||{});
+ return [...new Set([...registered,...weighted,...used].filter(n=>typeof n==='string'&&n.trim()).map(n=>n.trim()))].sort((a,b)=>a.localeCompare(b,'ja'));
+}
+function addMaterialToCatalog(d,raw){
+ const name=String(raw??'').trim();
+ if(!name)throw Error('素材名を入力してください。');
+ if(materialNames(d).includes(name))return false;
+ (d.materialCatalog??=[]).push(name);
+ return true;
+}
+// レシピから外した素材も、登録済み候補として残す。
+function retainMaterialNames(d,previous){
+ const remaining=new Set(materialNames(d));
+ for(const name of previous)if(!remaining.has(name)){(d.materialCatalog??=[]).push(name);remaining.add(name);}
+}
 function validate(source){
  const name=(v,label)=>{if(typeof v!=='string'||!v.trim())throw Error(label+'を入力してください。');return v.trim();};
  if(!Array.isArray(source?.categories))throw Error('カテゴリデータが不正です。');
@@ -46,6 +63,7 @@ function validate(source){
  if(original!==undefined&&(!original||typeof original!=='object'||Array.isArray(original)))throw Error('素材重量の設定形式が不正です。');
  for(const n of Object.keys(original||{}).sort((a,b)=>a.localeCompare(b,'ja'))){const g=weightGrams(original[n]);if(g!==null)weights[n]=Number(g)/1000;}
  if(Object.keys(weights).length)result.materialWeights=weights;
+ if(source.materialCatalog!==undefined){if(!Array.isArray(source.materialCatalog))throw Error('素材登録一覧の形式が不正です。');const catalog=[...new Set(source.materialCatalog.map(v=>name(v,'登録素材名')))].sort((a,b)=>a.localeCompare(b,'ja'));if(catalog.length)result.materialCatalog=catalog;}
  return result;
 }
 const snapshot=d=>JSON.stringify(d);
@@ -222,7 +240,7 @@ function field(label,value,fn,type='text'){
  input.oninput=()=>{fn(input.value);edited();};
  wrap.append(input);return wrap;
 }
-function change(fn,selector){if(busy)return;fn();edited();editor();if(selector){const item=document.querySelector(selector);if(item){item.scrollIntoView({block:'nearest'});item.querySelector('input')?.focus({preventScroll:true});}}}
+function change(fn,selector){if(busy)return;const previous=materialNames(data);fn();retainMaterialNames(data,previous);edited();editor();if(selector){const item=document.querySelector(selector);if(item){item.scrollIntoView({block:'nearest'});item.querySelector('input,select')?.focus({preventScroll:true});}}}
 // ブラウザ標準confirmは埋め込みブラウザで抑止されることがあるため使わない。
 function closeAction(){pendingAction=null;$('actionConfirm').hidden=true;}
 function askAction(title,detail,fn,label='削除する'){
@@ -323,11 +341,40 @@ function weightInputToStored(raw){
  if(!/^\d+$/.test(value)||Number(value)>999999000)return 'invalid-g:'+raw;
  return Number(value)/1000;
 }
+// 管理画面だけで使う素材登録・プルダウン。
+function registerMaterial(){
+ if(busy||!data)return;
+ const field=$('newMaterialName'),message=$('materialRegisterStatus'),name=field.value.trim();
+ try{
+  if(!addMaterialToCatalog(data,name)){message.textContent='「'+name+'」はすでに登録されています。';return;}
+  edited();editor();field.value='';message.textContent='「'+name+'」を登録しました。パーツの素材名から選べます。公開（保存）で確定します。';field.focus();
+ }catch(e){message.textContent=e.message;}
+}
+function fillMaterialSelect(select,value){
+ select.replaceChildren();
+ const first=el('option','','素材を選択してください');first.value='';select.append(first);
+ for(const name of materialNames(data)){const option=el('option','',name);option.value=name;select.append(option);}
+ select.value=String(value||'').trim();
+}
+function updateMaterialSelects(){
+ for(const select of $('editor').querySelectorAll('select.material-select'))fillMaterialSelect(select,select.value);
+}
+function materialField(material){
+ const wrap=el('label','','素材名'),select=el('select','material-select');
+ select.setAttribute('aria-label','素材名');select.disabled=busy;fillMaterialSelect(select,material.name);
+ select.onchange=()=>{
+  const previous=materialNames(data);
+  material.name=select.value;
+  retainMaterialNames(data,previous);
+  edited();renderWeights();updateMaterialSelects();
+ };
+ wrap.append(select);return wrap;
+}
 function renderWeights(){
  const root=$('weightEditor');root.replaceChildren();
  if(!data)return;
  const names=materialNames(data);
- if(!names.length){root.append(el('p','muted','レシピに素材を追加するとここに表示されます。'));return;}
+ if(!names.length){root.append(el('p','muted','新しい素材名を登録するとここに表示されます。'));return;}
  for(const name of names){
   const row=el('label','weight-editor-row');
   const title=el('span','weight-editor-name',name);
@@ -350,7 +397,7 @@ function renderWeights(){
 }
 function editor(){
  closeAction();const root=$('editor');clearPartDrag();root.replaceChildren();
- for(const id of ['addCategory','addHiddenCategory','publish','export'])$(id).disabled=!data||busy;
+ for(const id of ['addCategory','addHiddenCategory','publish','export','registerMaterial','newMaterialName'])$(id).disabled=!data||busy;
  $('checkPages').disabled=!baseline||busy;draftState();renderWeights();if(!data)return;
  for(const [ci,c] of allCategories(data).entries()){
   const hidden=ci>=data.categories.length;
@@ -368,7 +415,7 @@ function editor(){
    rb.append(partOrderControls(rb,ci,ri,r,c));
    rb.append(field('パーツ名',r.name,v=>r.name=v),field('説明（任意）',r.description,v=>r.description=v));
    for(const [mi,m] of r.materials.entries()){
-    const row=el('div','material-editor');row.append(field('素材名',m.name,v=>{m.name=v;renderWeights();}),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1),()=>r.name+' / '+(m.name||'未入力の素材'),'素材を削除'));rb.append(row);
+    const row=el('div','material-editor');row.append(materialField(m),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1),()=>r.name+' / '+(m.name||'未入力の素材'),'素材を削除'));rb.append(row);
    }
    const b=el('div','toolbar');
    b.append(add('＋ 素材追加',()=>r.materials.push({name:'',amount:1}),'#recipe-'+ci+'-'+ri+' .material-editor:last-of-type'),add('パーツを複製',()=>{const clone=JSON.parse(JSON.stringify(r));clone.name=r.name+'（コピー）';c.recipes.splice(ri+1,0,clone);},'#recipe-'+ci+'-'+(ri+1)),del('パーツ削除',()=>c.recipes.splice(ri,1),()=>r.name));
@@ -388,9 +435,9 @@ function decode(s){return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Arra
 async function remote(c){const f=await request(c);if(f.type!=='file'||!f.sha||f.encoding!=='base64'||!f.content)throw Error('GitHub上のJSONを取得できません。ファイル形式・サイズを確認してください。');return {sha:f.sha,data:validate(JSON.parse(decode(f.content)))};}
 // 通信中は二重保存を防止。失敗しても編集・下書きは保持する。
 async function exclusive(fn){
- if(busy)return;busy=true;for(const x of $('admin').querySelectorAll('input,button'))x.disabled=true;
+ if(busy)return;busy=true;for(const x of $('admin').querySelectorAll('input,button,select'))x.disabled=true;
  try{await fn();}catch(e){status('処理に失敗しました：'+(e.message||'不明なエラー')+'。未公開の編集は保持されます。','error');}
- finally{busy=false;for(const x of $('admin').querySelectorAll('input,button'))x.disabled=false;editor();}
+ finally{busy=false;for(const x of $('admin').querySelectorAll('input,button,select'))x.disabled=false;editor();}
 }
 function adopt(remoteData,target){data=remoteData;baseline=snapshot(data);editTarget=target;rememberDraft();notice('load','');}
 async function latest(auto=false,confirmed=false){
@@ -496,6 +543,8 @@ function admin(){
  $('latest').onclick=()=>{closeConfirmation();return latest(false);};$('publish').onclick=publish;$('export').onclick=exportJSON;
  $('confirmPublish').onclick=executePublish;$('cancelPublish').onclick=()=>{closeConfirmation();status('公開をキャンセルしました。編集中の内容は保持されています。');};
  $('checkPages').onclick=()=>checkPublished();
+ $('registerMaterial').onclick=registerMaterial;
+ $('newMaterialName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();registerMaterial();}});
  $('addCategory').onclick=()=>{if(!busy&&data)change(()=>data.categories.push({name:'新しいカテゴリ',recipes:[]}),'#category-'+data.categories.length);};
  $('addHiddenCategory').onclick=()=>{if(!busy&&data)change(()=>{(data.hiddenCategories??=[]).push({name:'新しい隠しカテゴリ',recipes:[]});},'#category-'+allCategories(data).length);};
  editor();

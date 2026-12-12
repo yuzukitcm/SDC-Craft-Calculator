@@ -206,3 +206,14 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .admin-category-banner strong{font-size:17px;color:var(--category-accent,#59bfff)}
 .admin-category-banner span{font-size:11px;color:var(--muted)}
 @media(max-width:600px){#viewer #recipes .category{padding:8px}#viewer #recipes .category h3.category-heading{font-size:17px;padding:8px} .category-nav .category-tab{min-height:36px}}
+
+
+/* 管理画面限定：素材を登録し、各レシピからプルダウンで再利用する。 */
+.material-register{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:10px;background:#0b1928;border:1px solid var(--edge);border-radius:8px}
+.material-register label{flex:1;min-width:140px}
+.material-register button{flex:none}
+#materialRegisterStatus:empty{display:none}
+#admin .material-select{display:block;width:100%;min-width:0;min-height:42px;margin-top:4px;padding:8px 10px;color:var(--text);background:#0b1928;border:1px solid #35546b;border-radius:7px;font:inherit;font-size:15px}
+#admin .material-select:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+#admin .material-select:disabled{opacity:.6}
+@media(max-width:600px){#admin .material-select{font-size:16px}}
