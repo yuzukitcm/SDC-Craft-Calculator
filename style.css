@@ -747,3 +747,10 @@ body:has(#coinViewer:not([hidden])) main{padding:10px 12px}
 @media(max-width:800px),(max-height:440px){
  #viewer #materialSummary[data-material-fit="dense"] .summary-actions button,#viewer #materialSummary[data-material-fit="tight"] .summary-actions button{min-height:44px}
 }
+
+
+/* フッターの紋章は元画像の黒と透過を維持。会社名の横に小さく配置。 */
+footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px}
+footer .footer-company{min-width:0}
+footer .footer-emblem{display:block;flex:none;width:30px;height:30px;object-fit:contain;padding:2px;background:#cbd8e5;border-radius:5px}
+body:has(#viewer:not([hidden])) footer .footer-emblem{width:24px;height:24px}
