@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=9"><script src="script.js?v=9" defer></script>
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=10"><script src="script.js?v=10" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -23,11 +23,16 @@
 </header>
 <main>
 <p id="load" class="notice" role="status">レシピを読み込んでいます…</p>
-<section id="viewer" hidden><div class="layout"><section class="craft-list"><div class="craft-heading"><h2 id="craft-heading">クラフト一覧</h2><p class="muted">作成するパーツの個数を入力してください。</p><div class="viewer-refresh"><button id="refreshRecipes" type="button">最新レシピを取得</button><span id="recipeSource" class="muted" role="status"></span></div></div><div id="recipes" tabindex="0" role="region" aria-labelledby="craft-heading"></div></section><aside class="panel summary"><div class="eyebrow">MATERIALS</div><h2>必要素材の合計</h2><div class="mini-stats"><div class="stat">作成パーツ数<strong id="count">0</strong></div><div class="stat">素材の種類<strong id="types">0</strong></div></div><div id="totals" aria-live="polite"></div><div class="stat total weight-total"><span>必要空き重量<small id="weightNote"></small></span><strong id="total">0 kg</strong></div><button id="copy" class="primary">合計をコピー</button><button id="reset">全リセット</button><p id="copyStatus" class="muted" role="status"></p></aside></div></section>
+<section id="viewer" hidden><div class="layout"><section class="craft-list"><div class="craft-heading"><h2 id="craft-heading">クラフト一覧</h2><p class="muted">作成するパーツの個数を入力してください。</p><div class="viewer-refresh"><button id="refreshRecipes" type="button">最新レシピを取得</button><span id="recipeSource" class="muted" role="status"></span></div></div><div id="recipes" tabindex="0" role="region" aria-labelledby="craft-heading"></div></section><aside class="panel summary"><div class="eyebrow">MATERIALS</div><h2>必要素材の合計</h2><div class="mini-stats"><div class="stat">作成パーツ数<strong id="count">0</strong></div><div class="stat">素材の種類<strong id="types">0</strong></div></div><div id="totals" aria-live="polite"></div><div class="stat total weight-total"><span>必要空き重量<small id="weightNote"></small></span><strong id="total">0 kg</strong></div><button id="copy" class="primary">合計をコピー</button><button id="reset">全リセット</button><p id="copyStatus" class="muted" role="status"></p></aside></div>
+<div class="extra-access">
+ <div id="extraLocked"><button id="showExtra" class="subtle-button" type="button" aria-expanded="false">追加機能</button>
+ <div id="extraEntry" class="extra-entry" hidden><label for="extraCode">合言葉</label><input id="extraCode" type="password" autocomplete="off" placeholder="合言葉を入力"><button id="unlockExtra" type="button">解除</button><span id="extraMessage" class="muted" role="status"></span></div></div>
+ <div id="extraUnlocked" hidden><div class="extra-tabs" role="group" aria-label="計算機切り替え"><button id="normalMode" type="button" aria-pressed="true">通常計算機</button><button id="hiddenMode" type="button" aria-pressed="false">黒市民専用計算機</button><button id="lockExtra" type="button" class="subtle-button">隠す</button></div></div>
+</div></section>
 <!-- #admin は表示切替のみ。認証ではない。有効なトークンと書込権限なしにGitHubへの保存はできない。 -->
 <section id="admin" hidden><h2>レシピ管理画面</h2><a href="./">← 計算機に戻る</a><section class="panel settings"><h3>GitHub接続設定</h3><label for="token">GitHubトークン</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><button id="deleteToken" class="danger">トークンを削除</button><div class="settings-grid"><label>ユーザー名（owner）<input id="owner" autocomplete="off" spellcheck="false"></label><label>リポジトリ名（repo）<input id="repo" autocomplete="off" spellcheck="false"></label></div><p class="muted">保存先：main / recipes.json。トークンはこのブラウザに保存されます。共用PCでの使用は避けてください。</p><button id="latest">GitHubから最新レシピを取得</button></section><section class="admin-savebar panel" aria-label="レシピ保存操作">
   <div class="savebar-title"><h3>レシピ編集</h3><span id="draftState" class="muted" role="status">読み込み中</span></div>
-  <div class="savebar-buttons"><button id="addCategory">＋ カテゴリ追加</button><button id="publish" class="primary">公開（保存）</button><button id="export">JSONを書き出し</button><button id="checkPages">公開反映を確認</button></div>
+  <div class="savebar-buttons"><button id="addCategory">＋ 通常カテゴリ追加</button><button id="addHiddenCategory">＋ 隠しカテゴリ追加</button><button id="publish" class="primary">公開（保存）</button><button id="export">JSONを書き出し</button><button id="checkPages">公開反映を確認</button></div>
   <div id="saveConfirm" class="save-confirm" hidden>
     <strong>変更したレシピを全員に公開しますか？</strong>
     <p id="confirmDetails" class="muted"></p>
@@ -35,5 +40,5 @@
   </div>
   <p id="status" role="status" class="notice" hidden></p>
   <p id="publishInfo" class="muted" aria-live="polite"></p>
-</section><section class="panel weight-settings"><h3>素材重量の設定</h3><p class="muted">素材1個あたりの重量をグラム（g）で入力してください。例：500gなら「500」。使用画面ではkgに自動換算します。同じ素材名に共通で適用し、空欄は未設定、0は重量なしとして扱います。</p><div id="weightEditor"></div></section><div id="editor"></div></section>
+</section><section class="panel weight-settings"><h3>素材重量の設定</h3><p class="muted">素材1個あたりの重量をグラム（g）で入力してください。例：500gなら「500」。使用画面ではkgに自動換算します。同じ素材名に共通で適用し、空欄は未設定、0は重量なしとして扱います。</p><div id="weightEditor"></div></section><div id="editor"></div><p class="muted">隠し機能は表示切り替えです。公開リポジトリに保存したレシピはソースを調べれば誰でも閲覧できます。機密情報は登録しないでください。</p></section>
 </main><footer><span class="footer-brand">SDC</span> SHARK DOG CUSTOM <span class="footer-divider">/</span> CRAFT MATERIAL CALCULATOR</footer></body></html>

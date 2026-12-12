@@ -4,6 +4,8 @@ const BRANCH='main', MAX=999999, PREFIX='sdc-craft:'+location.pathname+':';
 const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('ja-JP');
 let data=null, baseline=null, editTarget=null, busy=false, totals=new Map(), inputs=[];
 let pendingPublish=null, pageCheckId=0;
+let extraUnlocked=false, activeMode='normal';
+const modeQuantities={normal:new Map(),hidden:new Map()};
 // 文字列はtextContentで表示し、レシピにHTMLを混入させない。
 function el(tag,cls='',text=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;}
 function btn(text,cls,fn){const e=el('button',cls,text);e.type='button';e.onclick=fn;return e;}
@@ -26,11 +28,15 @@ function formatKg(g){
  const whole=g/1000n,fraction=String(g%1000n).padStart(3,'0').replace(/0+$/,'');
  return fmt(whole)+(fraction?'.'+fraction:'')+' kg';
 }
-function materialNames(d){return [...new Set((d?.categories||[]).flatMap(c=>c.recipes.flatMap(r=>r.materials.map(m=>String(m.name||'').trim()).filter(Boolean))))].sort((a,b)=>a.localeCompare(b,'ja'));}
+function allCategories(d){return [...(d?.categories||[]),...(d?.hiddenCategories||[])];}
+function visibleCategories(d,mode=activeMode){return mode==='hidden'?(d?.hiddenCategories||[]):(d?.categories||[]);}
+function materialNames(d){return [...new Set(allCategories(d).flatMap(c=>c.recipes.flatMap(r=>r.materials.map(m=>String(m.name||'').trim()).filter(Boolean))))].sort((a,b)=>a.localeCompare(b,'ja'));}
 function validate(source){
  const name=(v,label)=>{if(typeof v!=='string'||!v.trim())throw Error(label+'を入力してください。');return v.trim();};
  if(!Array.isArray(source?.categories))throw Error('カテゴリデータが不正です。');
- const result={categories:source.categories.map((c,i)=>{const cn=name(c?.name,'カテゴリ'+(i+1)+'の名前');if(!Array.isArray(c.recipes))throw Error(cn+'のパーツ一覧が不正です。');return {name:cn,recipes:c.recipes.map((r,j)=>{const rn=name(r?.name,'パーツ'+(j+1)+'の名前');if(!Array.isArray(r.materials)||!r.materials.length)throw Error(rn+'に素材を追加してください。');return {name:rn,description:String(r.description??'').trim(),materials:r.materials.map(m=>{const mn=name(m?.name,rn+'の素材名'), a=Number(m.amount);if(!['string','number'].includes(typeof m.amount)||String(m.amount).trim()===''||!Number.isSafeInteger(a)||a<1||a>MAX)throw Error(rn+' / '+mn+'の必要数は1〜'+MAX+'の整数にしてください。');return {name:mn,amount:a};})};})};})};
+ const normalizeCategories=categories=>categories.map((c,i)=>{const cn=name(c?.name,'カテゴリ'+(i+1)+'の名前');if(!Array.isArray(c.recipes))throw Error(cn+'のパーツ一覧が不正です。');return {name:cn,recipes:c.recipes.map((r,j)=>{const rn=name(r?.name,'パーツ'+(j+1)+'の名前');if(!Array.isArray(r.materials)||!r.materials.length)throw Error(rn+'に素材を追加してください。');return {name:rn,description:String(r.description??'').trim(),materials:r.materials.map(m=>{const mn=name(m?.name,rn+'の素材名'), a=Number(m.amount);if(!['string','number'].includes(typeof m.amount)||String(m.amount).trim()===''||!Number.isSafeInteger(a)||a<1||a>MAX)throw Error(rn+' / '+mn+'の必要数は1〜'+MAX+'の整数にしてください。');return {name:mn,amount:a};})};})};});
+ const result={categories:normalizeCategories(source.categories)};
+ if(source.hiddenCategories!==undefined){if(!Array.isArray(source.hiddenCategories))throw Error('隠しカテゴリのデータが不正です。');if(source.hiddenCategories.length)result.hiddenCategories=normalizeCategories(source.hiddenCategories);}
  const weights=Object.create(null);
  const original=source.materialWeights;
  if(original!==undefined&&(!original||typeof original!=='object'||Array.isArray(original)))throw Error('素材重量の設定形式が不正です。');
@@ -81,7 +87,7 @@ async function refreshViewer(){
   const result=await loadWithSource();
   if(snapshot(result.data)!==snapshot(data)){
    const saved=preservedQuantities(),counts=new Map(),scroll=$('recipes').scrollTop;
-   for(const c of result.data.categories)for(const r of c.recipes){const k=entryKey(c.name,r);counts.set(k,(counts.get(k)||0)+1);}
+   for(const c of visibleCategories(result.data))for(const r of c.recipes){const k=entryKey(c.name,r);counts.set(k,(counts.get(k)||0)+1);}
    for(const [k,n] of counts)if(n!==1)saved.delete(k);
    data=result.data;viewer(saved);$('recipes').scrollTop=scroll;
   }
@@ -109,8 +115,46 @@ function recalc(){
  }
  $('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';
 }
-function viewer(saved=new Map()){const root=$('recipes');root.replaceChildren();inputs=[];if(!data.categories.length)root.append(el('p','empty','公開レシピはありません。'));for(const c of data.categories){const section=el('section','category'), grid=el('div','cards');section.append(el('h3','',c.name),grid);if(!c.recipes.length)grid.append(el('p','empty','パーツが登録されていません。'));for(const recipe of c.recipes){const card=el('article','card');card.append(el('h4','',recipe.name));if(recipe.description)card.append(el('p','muted',recipe.description));const tags=el('div','tags');for(const m of recipe.materials)tags.append(el('span','tag',m.name+' × '+fmt(m.amount)));const control=el('div','quantity'), input=el('input');Object.assign(input,{type:'number',min:'0',max:String(MAX),step:'1',inputMode:'numeric',value:'0'});input.setAttribute('aria-label',recipe.name+'の作成個数');const entry={recipe,category:c.name,q:0,input};function update(v,sync=true){entry.q=quantity(v);if(sync)input.value=String(entry.q);card.classList.toggle('selected',entry.q>0);minus.disabled=entry.q===0;plus.disabled=entry.q===MAX;recalc();}const minus=btn('−','',()=>update(entry.q-1)),plus=btn('+','primary',()=>update(entry.q+1));minus.setAttribute('aria-label',recipe.name+'を1個減らす');plus.setAttribute('aria-label',recipe.name+'を1個増やす');minus.disabled=true;entry.update=update;inputs.push(entry);input.oninput=()=>update(input.value,false);input.onchange=()=>update(input.value);control.append(minus,input,plus);card.append(tags,control);grid.append(card);const initial=saved.get(entryKey(c.name,recipe))||0;if(initial>0){entry.q=initial;input.value=String(initial);card.classList.add('selected');minus.disabled=false;plus.disabled=initial===MAX;}}root.append(section);}recalc();}
-async function copy(){const r=compute(inputs,data?.materialWeights);const text=['【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';}catch{prompt('以下をコピーしてください。',text);}}
+function viewer(saved=new Map()){const root=$('recipes');root.replaceChildren();inputs=[];const categories=visibleCategories(data);if(!categories.length)root.append(el('p','empty',activeMode==='hidden'?'専用レシピはまだ登録されていません。':'公開レシピはありません。'));for(const c of categories){const section=el('section','category'), grid=el('div','cards');section.append(el('h3','',c.name),grid);if(!c.recipes.length)grid.append(el('p','empty','パーツが登録されていません。'));for(const recipe of c.recipes){const card=el('article','card');card.append(el('h4','',recipe.name));if(recipe.description)card.append(el('p','muted',recipe.description));const tags=el('div','tags');for(const m of recipe.materials)tags.append(el('span','tag',m.name+' × '+fmt(m.amount)));const control=el('div','quantity'), input=el('input');Object.assign(input,{type:'number',min:'0',max:String(MAX),step:'1',inputMode:'numeric',value:'0'});input.setAttribute('aria-label',recipe.name+'の作成個数');const entry={recipe,category:c.name,q:0,input};function update(v,sync=true){entry.q=quantity(v);if(sync)input.value=String(entry.q);card.classList.toggle('selected',entry.q>0);minus.disabled=entry.q===0;plus.disabled=entry.q===MAX;recalc();}const minus=btn('−','',()=>update(entry.q-1)),plus=btn('+','primary',()=>update(entry.q+1));minus.setAttribute('aria-label',recipe.name+'を1個減らす');plus.setAttribute('aria-label',recipe.name+'を1個増やす');minus.disabled=true;entry.update=update;inputs.push(entry);input.oninput=()=>update(input.value,false);input.onchange=()=>update(input.value);control.append(minus,input,plus);card.append(tags,control);grid.append(card);const initial=saved.get(entryKey(c.name,recipe))||0;if(initial>0){entry.q=initial;input.value=String(initial);card.classList.add('selected');minus.disabled=false;plus.disabled=initial===MAX;}}root.append(section);}recalc();}
+// 合言葉は公開サイトの演出用であり、認証やアクセス制御ではない。
+// 一度解除したブラウザでは状態だけを保存する。秘密情報には使用しない。
+function extraCodeMatches(value){return String(value).trim()==='黒市民';}
+function modeButtons(){
+ $('extraLocked').hidden=extraUnlocked;$('extraUnlocked').hidden=!extraUnlocked;
+ $('normalMode').setAttribute('aria-pressed',String(activeMode==='normal'));
+ $('hiddenMode').setAttribute('aria-pressed',String(activeMode==='hidden'));
+ $('craft-heading').textContent=activeMode==='hidden'?'黒市民専用クラフト一覧':'クラフト一覧';
+ $('viewer').classList.toggle('hidden-mode',activeMode==='hidden');
+}
+function restoreModeQuantities(mode){
+ const saved=new Map(modeQuantities[mode]),counts=new Map();
+ for(const c of visibleCategories(data,mode))for(const r of c.recipes){const k=entryKey(c.name,r);counts.set(k,(counts.get(k)||0)+1);}
+ for(const k of saved.keys())if(counts.get(k)!==1)saved.delete(k);
+ return saved;
+}
+function switchMode(mode){
+ if(mode==='hidden'&&!extraUnlocked)return;
+ if(mode===activeMode){modeButtons();return;}
+ modeQuantities[activeMode]=preservedQuantities();
+ activeMode=mode;modeButtons();viewer(restoreModeQuantities(mode));$('recipes').scrollTop=0;
+}
+function initExtra(){
+ extraUnlocked=storageGet('extraUnlocked')==='1';
+ $('showExtra').onclick=()=>{const entry=$('extraEntry');entry.hidden=!entry.hidden;$('showExtra').setAttribute('aria-expanded',String(!entry.hidden));if(!entry.hidden)$('extraCode').focus();};
+ const unlock=()=>{
+  if(!extraCodeMatches($('extraCode').value)){$('extraMessage').textContent='合言葉が違います。';return;}
+  extraUnlocked=true;try{localStorage.setItem(PREFIX+'extraUnlocked','1');}catch{}
+  $('extraCode').value='';$('extraMessage').textContent='';$('extraEntry').hidden=true;
+  $('showExtra').setAttribute('aria-expanded','false');switchMode('hidden');
+ };
+ $('unlockExtra').onclick=unlock;
+ $('extraCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlock();}});
+ $('normalMode').onclick=()=>switchMode('normal');
+ $('hiddenMode').onclick=()=>switchMode('hidden');
+ $('lockExtra').onclick=()=>{switchMode('normal');extraUnlocked=false;modeQuantities.hidden.clear();try{localStorage.removeItem(PREFIX+'extraUnlocked');}catch{}modeButtons();};
+ modeButtons();
+}
+async function copy(){const r=compute(inputs,data?.materialWeights);const text=[activeMode==='hidden'?'【黒市民専用・必要素材の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';}catch{prompt('以下をコピーしてください。',text);}}
 // 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
 const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
 const currentTarget=()=>($('owner').value.trim()+'/'+$('repo').value.trim()).toLowerCase();
@@ -164,8 +208,8 @@ function clearPartDrag(){
  document.querySelectorAll('#editor .dragging,#editor .drop-before,#editor .drop-after').forEach(node=>node.classList.remove('dragging','drop-before','drop-after'));
 }
 function reorderPart(ci,from,slot,focusControl='handle'){
- if(busy||!data?.categories[ci])return;
- const to=movePart(data.categories[ci].recipes,from,slot);
+ const category=allCategories(data)[ci];if(busy||!category)return;
+ const to=movePart(category.recipes,from,slot);
  clearPartDrag();
  if(to<0)return;
  edited();editor();
@@ -255,14 +299,17 @@ function renderWeights(){
 }
 function editor(){
  const root=$('editor');clearPartDrag();root.replaceChildren();
- for(const id of ['addCategory','publish','export'])$(id).disabled=!data||busy;
+ for(const id of ['addCategory','addHiddenCategory','publish','export'])$(id).disabled=!data||busy;
  $('checkPages').disabled=!baseline||busy;draftState();renderWeights();if(!data)return;
- for(const [ci,c] of data.categories.entries()){
-  const box=el('section','category-editor');box.id='category-'+ci;
+ for(const [ci,c] of allCategories(data).entries()){
+  const hidden=ci>=data.categories.length;
+  if(ci===0||ci===data.categories.length)root.append(el('h3','editor-group-title',hidden?'隠し計算機のレシピ':'通常計算機のレシピ'));
+  const box=el('section','category-editor'+(hidden?' hidden-category':''));box.id='category-'+ci;
+  box.append(el('span','muted',hidden?'隠し計算機専用':'通常計算機'));
   box.append(field('カテゴリ名',c.name,v=>c.name=v));
   const bar=el('div','toolbar');
   const addPart=()=>add('＋ パーツ追加',()=>c.recipes.push(newRecipe()),'#category-'+ci+' .recipe-editor:last-of-type');
-  bar.append(addPart(),del('カテゴリ削除',()=>data.categories.splice(ci,1)));box.append(bar);
+  bar.append(addPart(),del('カテゴリ削除',()=>{const group=hidden?data.hiddenCategories:data.categories;group.splice(hidden?ci-data.categories.length:ci,1);if(hidden&&!group.length)delete data.hiddenCategories;}));box.append(bar);
   if(c.recipes.length>1)box.append(el('p','muted order-hint','⠿ をドラッグして同じカテゴリ内のパーツを並べ替え。上下ボタンでも移動できます。'));
 
   for(const [ri,r] of c.recipes.entries()){
@@ -339,7 +386,7 @@ function publish(){
   const c=config(),clean=validate(data);
   if(editTarget!==c.target)throw Error('保存先が変わっています。先にGitHubから最新レシピを取得してください。');
   pendingPublish={target:c.target,wanted:snapshot(clean)};
-  const count=clean.categories.reduce((sum,category)=>sum+category.recipes.length,0);
+  const count=allCategories(clean).reduce((sum,category)=>sum+category.recipes.length,0);
   $('confirmDetails').textContent=c.owner+'/'+c.repo+' / '+BRANCH+' ・ '+count+'パーツ';
   $('saveConfirm').hidden=false;
   $('publishInfo').textContent='';
@@ -398,8 +445,9 @@ function admin(){
  $('confirmPublish').onclick=executePublish;$('cancelPublish').onclick=()=>{closeConfirmation();status('公開をキャンセルしました。編集中の内容は保持されています。');};
  $('checkPages').onclick=()=>checkPublished();
  $('addCategory').onclick=()=>{if(!busy&&data)change(()=>data.categories.push({name:'新しいカテゴリ',recipes:[]}),'#category-'+data.categories.length);};
+ $('addHiddenCategory').onclick=()=>{if(!busy&&data)change(()=>{(data.hiddenCategories??=[]).push({name:'新しい隠しカテゴリ',recipes:[]});},'#category-'+allCategories(data).length);};
  editor();
  if($('token').value.trim())latest(true);
 }
-async function init(){const isAdmin=location.hash==='#admin';try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else if(data){$('viewer').hidden=false;$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}}
+async function init(){const isAdmin=location.hash==='#admin';try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else if(data){$('viewer').hidden=false;initExtra();$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}}
 window.addEventListener('hashchange',()=>location.reload());init();

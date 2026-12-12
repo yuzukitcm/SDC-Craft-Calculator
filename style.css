@@ -157,3 +157,20 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .weight-editor-name{font-weight:750;color:var(--text)}
 @media(min-width:801px) and (min-height:500px) and (max-height:780px){#viewer .summary{gap:5px}#viewer .summary .material{padding:6px 9px;margin-bottom:4px}#viewer .summary .mini-stats .stat{padding:3px 6px}#viewer .summary .weight-total{padding:6px 8px}#viewer .summary .material strong{font-size:23px}}
 @media(min-width:801px) and (min-height:500px) and (max-height:580px){#viewer .summary{grid-template-rows:auto auto minmax(0,auto) auto auto auto auto}}
+
+
+/* ページ最下部の追加機能。PCの固定集計と独立スクロールを維持する。 */
+#viewer .extra-access{flex:none;margin-top:7px;padding:5px 0;border-top:1px solid #284869;min-width:0}
+#viewer .subtle-button{background:transparent;border-color:transparent;color:var(--muted);font-size:11px;min-height:24px;padding:2px 7px}
+.extra-entry,.extra-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.extra-entry{margin-top:4px}
+.extra-entry label{font-size:12px}
+.extra-entry input{width:160px;max-width:100%;padding:4px 8px}
+.extra-access button:not(.subtle-button){min-height:30px;font-size:12px;padding:4px 10px}
+.extra-tabs button[aria-pressed=true]{border-color:#61b7ff;color:#fff;background:#1762a5}
+.extra-tabs #hiddenMode[aria-pressed=true]{background:#282738;border-color:#9c92b6}
+#viewer.hidden-mode .category h3{border-left-color:#a59ac5;color:#d7c8ee}
+#viewer.hidden-mode .card.selected{border-color:#b4a2d5;box-shadow:inset 3px 0 #b4a2d5}
+.editor-group-title{margin:18px 0 8px;color:var(--ice)}
+.hidden-category{border-color:#8a7ca8}
+@media(min-width:801px) and (min-height:500px){#viewer .extra-access{padding-bottom:0;margin-top:4px}#viewer .extra-entry{margin-top:2px}}
