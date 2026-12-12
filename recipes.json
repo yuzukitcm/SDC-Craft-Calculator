@@ -179,6 +179,16 @@
               "amount": 15
             }
           ]
+        },
+        {
+          "name": "タイヤスモークキット",
+          "description": "タイヤスモーク",
+          "materials": [
+            {
+              "name": "ゴム",
+              "amount": 10
+            }
+          ]
         }
       ]
     }
