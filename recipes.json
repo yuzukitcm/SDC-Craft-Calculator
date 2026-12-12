@@ -748,7 +748,8 @@
     {
       "name": "全修理",
       "price": 1500000,
-      "category": "修理"
+      "category": "修理",
+      "highlight": true
     },
     {
       "name": "出張修理",
@@ -783,7 +784,8 @@
     {
       "name": "Level4",
       "price": 18000000,
-      "category": "エンジン"
+      "category": "エンジン",
+      "highlight": true
     }
   ]
 }
