@@ -647,6 +647,30 @@
               "amount": 5
             }
           ]
+        },
+        {
+          "name": "鉄パイプ",
+          "description": "",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 5
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "name": "鋳造スチール",
+          "description": "",
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 10
+            }
+          ]
         }
       ]
     }
