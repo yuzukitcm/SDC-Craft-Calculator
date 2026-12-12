@@ -224,7 +224,6 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .part-title-name{min-width:0;overflow-wrap:anywhere}
 #viewer .card.featured-part{border:2px solid #d3ab56;background:linear-gradient(135deg,#322b24,#14263a 72%);box-shadow:inset 0 0 0 1px #a67c3829}
 #viewer .card.featured-part .part-title-name{color:#ffe2a4}
-.featured-tag{font-size:11px;line-height:1.4;font-weight:800;color:#ffdc91;background:#45361f;border:1px solid #b18a46;border-radius:5px;padding:3px 6px;white-space:nowrap;flex:none}
 #viewer .card.featured-part.selected{border-color:#d3ab56;background:var(--selected);box-shadow:inset 4px 0 #53c1ff,0 0 0 1px #53c1ff}
 #viewer.hidden-mode .card.featured-part.selected{box-shadow:inset 4px 0 #b4a2d5,0 0 0 1px #b4a2d5}
 #admin .highlight-setting{display:flex;align-items:center;gap:9px;padding:9px 10px;background:#17283a;border:1px solid #39516a;border-radius:7px;cursor:pointer}
