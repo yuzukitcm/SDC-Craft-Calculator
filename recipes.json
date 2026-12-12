@@ -736,7 +736,8 @@
   ],
   "quoteCategories": [
     "修理",
-    "ニトロ"
+    "ニトロ",
+    "エンジン"
   ],
   "quoteCatalog": [
     {
@@ -763,6 +764,26 @@
       "name": "缶と交換",
       "price": 1000000,
       "category": "ニトロ"
+    },
+    {
+      "name": "Level1",
+      "price": 7000000,
+      "category": "エンジン"
+    },
+    {
+      "name": "Level2",
+      "price": 10000000,
+      "category": "エンジン"
+    },
+    {
+      "name": "Level3",
+      "price": 14000000,
+      "category": "エンジン"
+    },
+    {
+      "name": "Level4",
+      "price": 18000000,
+      "category": "エンジン"
     }
   ]
 }
