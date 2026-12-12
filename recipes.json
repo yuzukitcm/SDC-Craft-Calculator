@@ -332,6 +332,67 @@
           ]
         }
       ]
+    },
+    {
+      "name": "性能パーツ",
+      "recipes": [
+        {
+          "name": "セラミックブレーキ",
+          "description": "",
+          "materials": [
+            {
+              "name": "アルミニウム",
+              "amount": 120
+            },
+            {
+              "name": "ゴム",
+              "amount": 120
+            }
+          ]
+        },
+        {
+          "name": "マニュアルギアボックス",
+          "description": "",
+          "materials": [
+            {
+              "name": "ゴム",
+              "amount": 30
+            },
+            {
+              "name": "プラスチック",
+              "amount": 30
+            }
+          ]
+        },
+        {
+          "name": "レースハーネス",
+          "description": "重ならない",
+          "materials": [
+            {
+              "name": "プラスチック",
+              "amount": 100
+            }
+          ]
+        },
+        {
+          "name": "ターボチャージャー",
+          "description": "使用することはほぼ無いため作らなくて良い",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 30
+            },
+            {
+              "name": "スチール",
+              "amount": 30
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 30
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
