@@ -113,8 +113,74 @@ function change(fn,selector){if(busy)return;fn();edited();editor();if(selector){
 function del(text,fn){return btn(text,'danger',()=>{if(!busy&&confirm(text+'しますか？'))change(fn);});}
 function add(text,fn,selector){return btn(text,'',()=>change(fn,selector));}
 function newRecipe(){return {name:'新しいパーツ',description:'',materials:[{name:'',amount:1}]};}
+// パーツの並べ替え：カテゴリ内だけで移動し、レシピ内容は変更しない。
+// slotは移動前の配列における挿入位置（0〜length）。
+function movePart(recipes,from,slot){
+ if(!Array.isArray(recipes)||!Number.isInteger(from)||!Number.isInteger(slot)||from<0||from>=recipes.length||slot<0||slot>recipes.length)return -1;
+ const to=slot>from?slot-1:slot;
+ if(to===from)return -1;
+ const [part]=recipes.splice(from,1);recipes.splice(to,0,part);return to;
+}
+let partDrag=null;
+function clearPartDrag(){
+ partDrag=null;
+ document.querySelectorAll('#editor .dragging,#editor .drop-before,#editor .drop-after').forEach(node=>node.classList.remove('dragging','drop-before','drop-after'));
+}
+function reorderPart(ci,from,slot,focusControl='handle'){
+ if(busy||!data?.categories[ci])return;
+ const to=movePart(data.categories[ci].recipes,from,slot);
+ clearPartDrag();
+ if(to<0)return;
+ edited();editor();
+ const card=$('recipe-'+ci+'-'+to);
+ if(card){
+  card.scrollIntoView({block:'nearest'});
+  const control=card.querySelector('[data-order-control="'+focusControl+'"]');
+  (control&&!control.disabled?control:card.querySelector('[data-order-control="handle"]'))?.focus({preventScroll:true});
+ }
+ status('パーツの順番を変更しました。「公開（保存）」で全員に反映できます。');
+}
+function partOrderControls(card,ci,ri,r,c){
+ const row=el('div','part-order');
+ const handle=btn('⠿ ドラッグで移動','drag-handle',()=>{});
+ handle.draggable=true;handle.dataset.orderControl='handle';
+ handle.setAttribute('aria-label',r.name+'をドラッグして並べ替え。キーボードは上下移動ボタンを使用');
+ handle.title='ここをつかんで上下にドラッグ';
+ handle.addEventListener('dragstart',e=>{
+  if(busy){e.preventDefault();return;}
+  clearPartDrag();partDrag={ci,ri};
+  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setData('text/plain','sdc-part:'+ci+':'+ri);
+  if(e.dataTransfer.setDragImage)e.dataTransfer.setDragImage(card,Math.min(60,card.offsetWidth),20);
+  card.classList.add('dragging');
+ });
+ handle.addEventListener('dragend',clearPartDrag);
+ const label=el('span','part-order-number',(ri+1)+' / '+c.recipes.length);
+ const up=btn('↑','order-button',()=>reorderPart(ci,ri,ri-1,'up'));
+ const down=btn('↓','order-button',()=>reorderPart(ci,ri,ri+2,'down'));
+ up.dataset.orderControl='up';down.dataset.orderControl='down';
+ up.setAttribute('aria-label',r.name+'を上に移動');down.setAttribute('aria-label',r.name+'を下に移動');
+ up.title='上へ移動';down.title='下へ移動';
+ up.disabled=ri===0;down.disabled=ri===c.recipes.length-1;
+ row.append(handle,label,up,down);
+ const allowed=()=>!busy&&partDrag&&partDrag.ci===ci&&partDrag.ri!==ri;
+ const slotAt=e=>{const box=card.getBoundingClientRect();return e.clientY<box.top+box.height/2?ri:ri+1;};
+ card.addEventListener('dragover',e=>{
+  if(!allowed())return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  document.querySelectorAll('#editor .drop-before,#editor .drop-after').forEach(node=>node.classList.remove('drop-before','drop-after'));
+  card.classList.add(slotAt(e)===ri?'drop-before':'drop-after');
+ });
+ card.addEventListener('dragleave',e=>{if(!card.contains(e.relatedTarget)){card.classList.remove('drop-before','drop-after');}});
+ card.addEventListener('drop',e=>{
+  if(!allowed())return;
+  e.preventDefault();e.stopPropagation();
+  const from=partDrag.ri,slot=slotAt(e);reorderPart(ci,from,slot);
+ });
+ return row;
+}
 function editor(){
- const root=$('editor');root.replaceChildren();
+ const root=$('editor');clearPartDrag();root.replaceChildren();
  for(const id of ['addCategory','publish','export'])$(id).disabled=!data||busy;
  $('checkPages').disabled=!baseline||busy;draftState();if(!data)return;
  for(const [ci,c] of data.categories.entries()){
@@ -123,8 +189,11 @@ function editor(){
   const bar=el('div','toolbar');
   const addPart=()=>add('＋ パーツ追加',()=>c.recipes.push(newRecipe()),'#category-'+ci+' .recipe-editor:last-of-type');
   bar.append(addPart(),del('カテゴリ削除',()=>data.categories.splice(ci,1)));box.append(bar);
+  if(c.recipes.length>1)box.append(el('p','muted order-hint','⠿ をドラッグして同じカテゴリ内のパーツを並べ替え。上下ボタンでも移動できます。'));
+
   for(const [ri,r] of c.recipes.entries()){
    const rb=el('section','recipe-editor');rb.id='recipe-'+ci+'-'+ri;
+   rb.append(partOrderControls(rb,ci,ri,r,c));
    rb.append(field('パーツ名',r.name,v=>r.name=v),field('説明（任意）',r.description,v=>r.description=v));
    for(const [mi,m] of r.materials.entries()){
     const row=el('div','material-editor');row.append(field('素材名',m.name,v=>m.name=v),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1)));rb.append(row);

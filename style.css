@@ -120,3 +120,18 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .viewer-refresh button{min-height:30px;padding:3px 10px;font-size:12px}
 #recipeSource{font-size:11px;line-height:1.4}
 #recipeSource.fallback{color:var(--gold)}
+
+
+/* 管理画面：パーツ順序のドラッグ＆ドロップ。入力欄はそのまま編集できる。 */
+.part-order{display:flex;align-items:center;gap:7px;padding-bottom:8px;border-bottom:1px solid #294662}
+.part-order .drag-handle{cursor:grab;min-height:36px;padding:5px 10px;color:var(--ice);background:#14314b;user-select:none;-webkit-user-select:none}
+.part-order .drag-handle:active{cursor:grabbing}
+.part-order-number{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.part-order .order-button{min-width:38px;min-height:36px;padding:4px 8px;font-size:17px}
+.order-hint{margin:4px 0 8px}
+.recipe-editor{position:relative;transition:border-color .12s,opacity .12s}
+.recipe-editor.dragging{opacity:.5;border-style:dashed}
+.recipe-editor.drop-before::before,.recipe-editor.drop-after::after{content:"";position:absolute;left:0;right:0;height:4px;border-radius:4px;background:#65c7ff;box-shadow:0 0 12px #259dff;pointer-events:none}
+.recipe-editor.drop-before::before{top:-9px}
+.recipe-editor.drop-after::after{bottom:-9px}
+@media(max-width:600px){.part-order .drag-handle{font-size:12px}.part-order .order-button{min-width:42px;min-height:42px}.part-order-number{font-size:11px}}
