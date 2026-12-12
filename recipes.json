@@ -189,6 +189,30 @@
               "amount": 10
             }
           ]
+        },
+        {
+          "name": "エクストラキット",
+          "description": "エクストラ関係",
+          "materials": [
+            {
+              "name": "プラスチック",
+              "amount": 3
+            }
+          ]
+        },
+        {
+          "name": "ドリフトチューニングキット",
+          "description": "ドリフト関係",
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 15
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 15
+            }
+          ]
         }
       ]
     }
