@@ -568,14 +568,24 @@ function exportJSON(){
  }catch(e){status(e.message,'error');}
 }
 // 隠しレシピ限定。画像は別のサンドボックス内でOCRし、管理トークンにアクセスさせない。
-let ocrTarget=null,ocrImage=null,ocrURL=null,ocrFrame=null,ocrTimer=null,ocrJob=0,ocrRows=[];
+let ocrTarget=null,ocrImage=null,ocrURL=null,ocrFrame=null,ocrTimer=null,ocrJob=0,ocrRows=[],ocrCrop=null,ocrPointer=null;
 function normalizeOCRName(value){return String(value??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
-function parseOCRText(text,known=[]){
+function parseOCRText(text,known=[],ratioOnly=false){
  const byName=new Map(known.map(n=>[normalizeOCRName(n),n])),rows=[],unmatched=[];
  const cleanName=n=>n.trim().replace(/^[・●○▪■\-\s]+/,'').trim();
+ let pendingName=null;
  for(const raw of String(text).split(/\r?\n/)){
   const line=raw.normalize('NFKC').trim();if(!line)continue;
-  // 所持数/必要数など、数の意味が曖昧な行は自動採用しない。
+  // FiveM素材欄は「所持数/必要数」。右側だけを使用する。
+  const ratio=line.match(/^(.*?)\s*([0-9][0-9,]*)\s*[/／]\s*([0-9][0-9,]*)\s*(?:個|本|枚)?$/);
+  if(ratio){
+   const rawName=cleanName(ratio[1]),name=byName.get(normalizeOCRName(rawName))||rawName||pendingName;
+   const amount=Number(ratio[3].replace(/,/g,''));pendingName=null;
+   if(name&&!/所持|労働|重量|数量|作成|出力|合計|必要数|素材不足|^素材$/.test(name)&&Number.isSafeInteger(amount)&&amount>=1&&amount<=MAX)rows.push({name,amount});
+   else unmatched.push(raw);
+   continue;
+  }
+  if(ratioOnly){const recognized=byName.get(normalizeOCRName(cleanName(line)));if(recognized){if(pendingName)unmatched.push(pendingName);pendingName=recognized;}else{if(pendingName){unmatched.push(pendingName);pendingName=null;}unmatched.push(raw);}continue;}
   if(/\d\s*[/／]\s*\d/.test(line)){unmatched.push(raw);continue;}
   let match=line.match(/^(.+?)\s*(?:[×xX*✕:：]\s*|\s+)([0-9][0-9,]*)\s*(?:個|本|枚|pcs)?$/i);
   let n,a;
@@ -594,6 +604,7 @@ function parseOCRText(text,known=[]){
   if(!n||!Number.isSafeInteger(a)||a<1||a>MAX||/^(?:合計|総数|重量|必要空き重量|所持数|必要数|total|weight)$/i.test(n)){unmatched.push(raw);continue;}
   rows.push({name:byName.get(normalizeOCRName(n))||n,amount:a});
  }
+ if(pendingName)unmatched.push(pendingName);
  return {rows,unmatched};
 }
 function checkedOCRMaterials(rows,known){
@@ -613,7 +624,7 @@ function stopOCR(){
 function closeOCR(){
  stopOCR();ocrTarget=null;ocrImage=null;ocrRows=[];
  if(ocrURL){URL.revokeObjectURL(ocrURL);ocrURL=null;}
- $('ocrPreview').removeAttribute('src');$('ocrPreview').hidden=true;$('ocrFile').value='';
+ $('ocrPreview').removeAttribute('src');$('ocrPreviewWrap').hidden=true;$('ocrSelection').hidden=true;ocrCrop=null;ocrPointer=null;$('ocrFile').value='';
  $('ocrPanel').hidden=true;
 }
 function openOCR(category,recipe){
@@ -627,7 +638,7 @@ function acceptOCRImage(file){
  if(!ocrTarget||busy)return;
  if(!file||!/^image\/(?:png|jpeg|webp|bmp|gif)$/.test(file.type)||file.size>20*1024*1024){$('ocrStatus').textContent='PNG・JPEG・WebP等の20MB以下の画像を選択してください。';return;}
  stopOCR();if(ocrURL)URL.revokeObjectURL(ocrURL);
- ocrImage=file;ocrURL=URL.createObjectURL(file);$('ocrPreview').src=ocrURL;$('ocrPreview').hidden=false;
+ ocrImage=file;ocrURL=URL.createObjectURL(file);$('ocrPreview').src=ocrURL;$('ocrPreviewWrap').hidden=false;ocrRows=[];$('ocrText').value='';$('ocrUnmatched').textContent='';renderOCRRows();resetOCRCrop();
  $('ocrScan').disabled=false;$('ocrStatus').textContent='画像を受け付けました。「画像を読み取る」を押してください。';
 }
 function renderOCRRows(){
@@ -643,7 +654,7 @@ function renderOCRRows(){
  const options=el('datalist');options.id='ocrKnownNames';for(const n of materialNames(data)){const op=el('option');op.value=n;options.append(op);}root.append(options);
 }
 function extractOCR(){
- const result=parseOCRText($('ocrText').value,materialNames(data));ocrRows=result.rows;
+ const result=parseOCRText($('ocrText').value,materialNames(data),$('ocrMode').value==='game');ocrRows=result.rows;
  $('ocrUnmatched').textContent=result.unmatched.length?'要確認・未抽出の行：'+result.unmatched.join(' / '):'';
  renderOCRRows();$('ocrStatus').textContent=ocrRows.length+'件の素材候補を抽出しました。画像と照合してください。';
 }
@@ -651,10 +662,10 @@ async function scanOCR(){
  if(!ocrImage||!ocrTarget||busy)return;
  stopOCR();const job=ocrJob,file=ocrImage;$('ocrScan').disabled=true;$('ocrStatus').textContent='OCRエンジンを読み込んでいます…';
  try{
-  const bytes=await file.arrayBuffer();if(job!==ocrJob)return;
+  const prepared=await prepareOCRImage(file);const bytes=await prepared.arrayBuffer();if(job!==ocrJob)return;
   const frame=el('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.title='画像文字認識';ocrFrame=frame;
-  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,type:file.type},'*',[bytes]);};
-  frame.src='ocr-frame.html?v=1';document.body.append(frame);
+  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,type:prepared.type},'*',[bytes]);};
+  frame.src='ocr-frame.html?v=2';document.body.append(frame);
   ocrTimer=setTimeout(()=>{if(job===ocrJob){stopOCR();$('ocrStatus').textContent='読み取りがタイムアウトしました。画像を小さくするか、文字を手入力してください。';}},120000);
  }catch(e){if(job===ocrJob){stopOCR();$('ocrStatus').textContent='画像を読み込めませんでした。';}}
 }
@@ -673,14 +684,62 @@ function applyOCR(){
   if(target.recipe)askAction('既存の素材を置き換えますか？',name+'の素材を確認済みの'+materials.length+'種類に変更します。',commit,'適用する');else commit();
  }catch(e){$('ocrStatus').textContent=e.message;}
 }
+// 範囲指定・拡大・明暗補正は端末内。画像の素材欄以外をOCRに渡さない。
+function defaultOCRCrop(mode){return mode==='game'?{x:.39,y:.52,w:.25,h:.23}:null;}
+function showOCRCrop(){
+ const mark=$('ocrSelection');mark.hidden=!ocrCrop;
+ if(ocrCrop){mark.style.left=(ocrCrop.x*100)+'%';mark.style.top=(ocrCrop.y*100)+'%';mark.style.width=(ocrCrop.w*100)+'%';mark.style.height=(ocrCrop.h*100)+'%';}
+}
+function resetOCRCrop(){ocrCrop=defaultOCRCrop($('ocrMode').value);showOCRCrop();}
+function cropPoint(e){
+ const rect=$('ocrPreview').getBoundingClientRect();
+ return {x:Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width)),y:Math.min(1,Math.max(0,(e.clientY-rect.top)/rect.height))};
+}
+async function prepareOCRImage(file){
+ const image=await createImageBitmap(file);
+ try{
+  const box=ocrCrop||{x:0,y:0,w:1,h:1};
+  const x=Math.floor(box.x*image.width),y=Math.floor(box.y*image.height);
+  const w=Math.max(1,Math.min(image.width-x,Math.ceil(box.w*image.width))),h=Math.max(1,Math.min(image.height-y,Math.ceil(box.h*image.height)));
+  const scale=Math.min(4,Math.max(1,1600/w),3000/Math.max(w,h));
+  const canvas=el('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingQuality='high';ctx.drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height);
+  if($('ocrMode').value==='game'){
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
+   for(let i=0;i<d.length;i+=4){const peak=Math.max(d[i],d[i+1],d[i+2]);const value=255-Math.min(255,Math.max(0,(peak-35)*255/105));d[i]=d[i+1]=d[i+2]=value;}
+   ctx.putImageData(pixels,0,0);
+  }
+  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('画像の変換に失敗')),'image/png'));
+ }finally{image.close();}
+}
+function clipboardImage(clipboard){
+ for(const item of Array.from(clipboard?.items||[]))if(item.kind==='file'&&item.type.startsWith('image/')){const file=item.getAsFile();if(file)return file;}
+ return Array.from(clipboard?.files||[]).find(f=>f.type.startsWith('image/'))||null;
+}
+async function pasteOCRImage(){
+ if(!ocrTarget||busy)return;
+ try{
+  if(!navigator.clipboard?.read)throw Error('clipboard');
+  for(const item of await navigator.clipboard.read())for(const type of item.types)if(type.startsWith('image/')){acceptOCRImage(await item.getType(type));return;}
+  $('ocrStatus').textContent='画像データがありません。Discordの「画像をコピー」を使ってください（リンクのコピーは不可）。';
+ }catch{$('ocrDrop').focus();$('ocrStatus').textContent='貼り付け欄をクリックして Ctrl＋V を押してください。クリップボードの読み取り許可が必要な場合があります。';}
+}
 function initOCR(){
  $('ocrClose').onclick=closeOCR;$('ocrScan').onclick=scanOCR;$('ocrParse').onclick=extractOCR;
  $('ocrAddRow').onclick=()=>{ocrRows.push({name:'',amount:1});renderOCRRows();};
  $('ocrApply').onclick=applyOCR;$('ocrFile').onchange=e=>acceptOCRImage(e.target.files[0]);
- $('ocrPanel').addEventListener('paste',e=>{
-  const item=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
-  if(item){e.preventDefault();acceptOCRImage(item.getAsFile());}
+ $('ocrPaste').onclick=pasteOCRImage;$('ocrMode').onchange=resetOCRCrop;$('ocrResetCrop').onclick=resetOCRCrop;
+ document.addEventListener('paste',e=>{
+  if(!ocrTarget||$('ocrPanel').hidden||busy)return;
+  const file=clipboardImage(e.clipboardData);
+  if(file){e.preventDefault();acceptOCRImage(file);}
+  else if(e.target===$('ocrDrop')){$('ocrStatus').textContent='画像データが見つかりません。画像そのものをコピーしてください。';}
  });
+ const preview=$('ocrPreview');
+ preview.addEventListener('pointerdown',e=>{if(!ocrImage||e.button!==0)return;e.preventDefault();ocrPointer=cropPoint(e);preview.setPointerCapture(e.pointerId);});
+ preview.addEventListener('pointermove',e=>{if(!ocrPointer)return;const p=cropPoint(e);ocrCrop={x:Math.min(p.x,ocrPointer.x),y:Math.min(p.y,ocrPointer.y),w:Math.abs(p.x-ocrPointer.x),h:Math.abs(p.y-ocrPointer.y)};showOCRCrop();});
+ preview.addEventListener('pointerup',()=>{ocrPointer=null;if(ocrCrop&&(ocrCrop.w<.015||ocrCrop.h<.015))resetOCRCrop();});
+ preview.addEventListener('pointercancel',()=>{ocrPointer=null;resetOCRCrop();});
  const drop=$('ocrDrop');drop.addEventListener('dragover',e=>{e.preventDefault();});
  drop.addEventListener('drop',e=>{e.preventDefault();acceptOCRImage(e.dataTransfer.files[0]);});
  window.addEventListener('message',e=>{

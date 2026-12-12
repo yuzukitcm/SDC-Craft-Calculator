@@ -14,7 +14,7 @@ window.addEventListener('message',async e=>{
    logger:m=>send('sdc-ocr-progress',{progress:m.progress}),
    errorHandler:()=>send('sdc-ocr-error')
   });
-  await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
+  await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
   const result=await worker.recognize(new Blob([bytes],{type}));
   send('sdc-ocr-result',{text:result.data.text||''});
  }catch{send('sdc-ocr-error');}finally{if(worker)await worker.terminate();}
