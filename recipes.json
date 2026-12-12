@@ -699,6 +699,16 @@
               "amount": 5
             }
           ]
+        },
+        {
+          "name": "精製鉄",
+          "description": "",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 10
+            }
+          ]
         }
       ]
     }
