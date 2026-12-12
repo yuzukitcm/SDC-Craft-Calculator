@@ -70,14 +70,28 @@ function validate(source){
   if(!code||code.length>80)throw Error('合言葉は1〜80文字で入力してください。');
   if(code!==DEFAULT_EXTRA_CODE)result.extraCode=code;
  }
+ const quoteCategories=[];
+ if(source.quoteCategories!==undefined){
+  if(!Array.isArray(source.quoteCategories))throw Error('見積もりカテゴリの形式が不正です。');
+  for(const raw of source.quoteCategories){
+   const n=name(raw,'見積もりカテゴリ名');
+   if(n.length>80||n==='すべて'||n==='未分類')throw Error('見積もりカテゴリ名が不正です：'+n);
+   if(quoteCategories.includes(n))throw Error('見積もりカテゴリが重複しています：'+n);
+   quoteCategories.push(n);
+  }
+  if(quoteCategories.length)result.quoteCategories=quoteCategories;
+ }
  if(source.quoteCatalog!==undefined){
   if(!Array.isArray(source.quoteCatalog))throw Error('見積もり項目の形式が不正です。');
   const names=new Set();
   const catalog=source.quoteCatalog.map(item=>{
    const n=name(item?.name,'見積もり項目名'),p=quotePrice(item?.price);
    if(p===null)throw Error(n+'の単価は0〜999999999999円の整数にしてください。');
-   if(names.has(n))throw Error('見積もり項目名が重複しています：'+n);names.add(n);
-   return {name:n,price:Number(p)};
+   const category=item.category===undefined?'':String(item.category).trim();
+   if(category&&!quoteCategories.includes(category))throw Error(n+'の見積もりカテゴリを確認してください。');
+   const key=JSON.stringify([category,n]);
+   if(names.has(key))throw Error('同じ見積もりカテゴリ内で項目名が重複しています：'+n);names.add(key);
+   return {name:n,price:Number(p),...(category?{category}:{})};
   });
   if(catalog.length)result.quoteCatalog=catalog;
  }
@@ -985,11 +999,11 @@ function quoteCalculation(rows){
  for(const row of rows){
   const name=String(row.name??'').trim(),price=quotePrice(row.price),q=quoteQty(row.qty);
   if(!name||price===null||q===null){invalid++;lines.push(null);continue;}
-  const amount=price*q;total+=amount;lines.push({name,price,q,amount});
+  const amount=price*q;total+=amount;lines.push({name,price,q,amount,category:quoteItemCategory(row)});
  }
  return {total,invalid,lines};
 }
-let quoteRows=[];
+let quoteRows=[],quoteCategoryFilter=null,adminQuoteFilter=null;
 // 計算機全体の切替。クラフトと見積の入力状態は独立して保持する。
 function showPublicTab(tab){
  const quote=tab==='quote';
@@ -1000,13 +1014,36 @@ function showPublicTab(tab){
  document.title=quote?'SDC | 見積計算機':'SDC | クラフト素材計算機';
  if(quote){renderQuoteCatalog();updateQuote();}
 }
-function renderQuoteCatalog(){
- const select=$('quoteCatalog'),previous=select.value;select.replaceChildren();
- const placeholder=el('option','',data?.quoteCatalog?.length?'項目を選択':'登録済み項目なし（自由入力できます）');placeholder.value='';select.append(placeholder);
- for(const [i,item] of (data?.quoteCatalog||[]).entries()){
-  const option=el('option','',item.name+' ／ '+fmt(item.price)+' 円');option.value=String(i);select.append(option);
+function quoteCategoryNames(d){return Array.isArray(d?.quoteCategories)?d.quoteCategories:[];}
+function quoteItemCategory(item){return item?.category||'';}
+function quoteCatalogEntries(d,filter=null){
+ return (d?.quoteCatalog||[]).map((item,index)=>({item,index})).filter(({item})=>filter===null||quoteItemCategory(item)===filter);
+}
+function validQuoteFilter(d,filter){return filter===null||filter===''||quoteCategoryNames(d).includes(filter)?filter:null;}
+function renderQuoteNav(id,filter,onSelect,admin=false){
+ const root=$(id);root.replaceChildren();const names=quoteCategoryNames(data),items=data?.quoteCatalog||[];
+ const unclassified=items.filter(item=>!quoteItemCategory(item)).length;
+ const groups=[{name:'すべて',value:null,count:items.length,color:0},...names.map((name,i)=>({name,value:name,count:quoteCatalogEntries(data,name).length,color:i%6}))];
+ if(admin||unclassified||filter==='')groups.push({name:'未分類',value:'',count:unclassified,color:5});
+ for(const group of groups){
+  const button=btn(group.name,'quote-category-tab category-color-'+group.color,()=>onSelect(group.value));
+  button.setAttribute('aria-pressed',String(filter===group.value));button.append(el('span','category-tab-count',String(group.count)));button.disabled=admin&&busy;root.append(button);
  }
- if(previous!==''&&Number(previous)<(data?.quoteCatalog?.length||0))select.value=previous;else select.value='';
+}
+function renderQuoteCatalog(){
+ quoteCategoryFilter=validQuoteFilter(data,quoteCategoryFilter);
+ renderQuoteNav('quoteCategoryNav',quoteCategoryFilter,value=>{quoteCategoryFilter=value;$('quoteCatalog').value='';renderQuoteCatalog();});
+ const select=$('quoteCatalog'),previous=select.selectedOptions?.[0]?.dataset.key;select.replaceChildren();
+ const entries=quoteCatalogEntries(data,quoteCategoryFilter);
+ const placeholder=el('option','',entries.length?'項目を選択':'登録済み項目なし（自由入力できます）');placeholder.value='';select.append(placeholder);
+ const groups=new Map();
+ for(const {item,index} of entries){
+  const groupName=quoteItemCategory(item)||'未分類';let group=groups.get(groupName);
+  if(!group){group=el('optgroup');group.label=groupName;groups.set(groupName,group);select.append(group);}
+  const option=el('option','',item.name+' ／ '+fmt(item.price)+' 円');option.value=String(index);option.dataset.key=JSON.stringify([quoteItemCategory(item),item.name]);group.append(option);
+  if(previous===option.dataset.key)select.value=option.value;
+ }
+ if(!previous||![...select.options].some(o=>o.dataset.key===previous))select.value='';
  $('quoteAddCatalog').disabled=select.value==='';
 }
 function renderQuoteRows(){
@@ -1021,7 +1058,7 @@ function renderQuoteRows(){
   const subtotal=el('strong','quote-subtotal');subtotal.id='quoteSubtotal-'+i;
   for(const [input,key] of [[name,'name'],[price,'price'],[qty,'qty']])input.oninput=()=>{row[key]=input.value;updateQuote();};
   const bottom=el('div','quote-row-bottom');bottom.append(el('span','muted','小計'),subtotal,btn('削除','danger',()=>{quoteRows.splice(i,1);renderQuoteRows();}));
-  card.append(labeled('項目名',name),labeled('単価（円）',price),labeled('数量',qty),bottom);root.append(card);
+  if(row.category)card.append(el('span','quote-row-category',row.category));card.append(labeled('項目名',name),labeled('単価（円）',price),labeled('数量',qty),bottom);root.append(card);
  }
  updateQuote();
 }
@@ -1035,7 +1072,7 @@ function updateQuote(){
 }
 async function copyQuote(){
  const result=quoteCalculation(quoteRows);if(!quoteRows.length||result.invalid)return;
- const text=['【SDC お見積もり】',...result.lines.map(l=>l.name+'：'+fmt(l.price)+' 円 × '+fmt(l.q)+' ＝ '+fmt(l.amount)+' 円'),'合計：'+fmt(result.total)+' 円'].join('\n');
+ const text=['【SDC お見積もり】',...result.lines.map(l=>(l.category?'【'+l.category+'】 ':'')+l.name+'：'+fmt(l.price)+' 円 × '+fmt(l.q)+' ＝ '+fmt(l.amount)+' 円'),'合計：'+fmt(result.total)+' 円'].join('\n');
  try{await navigator.clipboard.writeText(text);$('quoteStatus').textContent='見積もりをコピーしました。';}
  catch{$('quoteCopyFallback').hidden=false;$('quoteCopyText').value=text;$('quoteCopyText').focus();$('quoteCopyText').select();$('quoteStatus').textContent='自動コピーできない場合は選択した文字をコピーしてください。';}
 }
@@ -1043,27 +1080,66 @@ function initQuote(){
  $('tabCraft').onclick=()=>showPublicTab('craft');$('tabQuote').onclick=()=>showPublicTab('quote');
  $('quoteCatalog').onchange=()=>{$('quoteAddCatalog').disabled=$('quoteCatalog').value==='';};
  $('quoteAddCatalog').onclick=()=>{const v=$('quoteCatalog').value;if(v==='')return;const item=data?.quoteCatalog?.[Number(v)];if(!item)return;
-  const existing=quoteRows.find(row=>row.name===item.name&&quotePrice(row.price)===quotePrice(item.price)&&quoteQty(row.qty)!==null&&quoteQty(row.qty)<BigInt(MAX));
-  if(existing)existing.qty=String(quoteQty(existing.qty)+1n);else quoteRows.push({name:item.name,price:String(item.price),qty:'1'});
+  const existing=quoteRows.find(row=>row.name===item.name&&quoteItemCategory(row)===quoteItemCategory(item)&&quotePrice(row.price)===quotePrice(item.price)&&quoteQty(row.qty)!==null&&quoteQty(row.qty)<BigInt(MAX));
+  if(existing)existing.qty=String(quoteQty(existing.qty)+1n);else quoteRows.push({name:item.name,price:String(item.price),qty:'1',category:quoteItemCategory(item)});
   renderQuoteRows();
  };
  $('quoteAddManual').onclick=()=>{quoteRows.push({name:'',price:'',qty:'1'});renderQuoteRows();$('quoteRows').lastElementChild?.querySelector('input')?.focus();};
  $('quoteReset').onclick=()=>{quoteRows=[];renderQuoteRows();};$('quoteCopy').onclick=copyQuote;
  renderQuoteCatalog();renderQuoteRows();
 }
+function checkQuoteCategory(d,raw,old=''){
+ const n=String(raw??'').trim();
+ if(!n||n.length>80||n==='すべて'||n==='未分類')throw Error('カテゴリ名は1〜80文字で、すべて・未分類以外にしてください。');
+ if(n!==old&&quoteCategoryNames(d).includes(n))throw Error('同じカテゴリ名が登録されています。');
+ return n;
+}
+function renameQuoteCategory(d,old,raw){
+ const n=checkQuoteCategory(d,raw,old);
+ const i=quoteCategoryNames(d).indexOf(old);if(i<0)throw Error('カテゴリが見つかりません。');
+ d.quoteCategories[i]=n;for(const item of d.quoteCatalog||[])if(quoteItemCategory(item)===old)item.category=n;
+ return n;
+}
+function removeQuoteCategory(d,category){
+ // 削除で同じ名称が未分類に重複する場合は、先に項目の移動を求める。
+ const moved=quoteCatalogEntries(d,category).map(x=>String(x.item.name).trim());
+ const unclassified=new Set(quoteCatalogEntries(d,'').map(x=>String(x.item.name).trim()));
+ if(moved.some(n=>unclassified.has(n))||new Set(moved).size!==moved.length)throw Error('未分類に同名項目があります。先に項目名を変更するか別カテゴリへ移してください。');
+ const i=quoteCategoryNames(d).indexOf(category);if(i>=0)d.quoteCategories.splice(i,1);
+ for(const item of d.quoteCatalog||[])if(quoteItemCategory(item)===category)delete item.category;
+}
 function renderAdminQuote(){
- const root=$('adminQuoteRows');root.replaceChildren();$('adminQuoteAdd').disabled=!data||busy;
- const rows=data?.quoteCatalog||[];
- if(!rows.length)root.append(el('p','empty','見積もり項目はまだ登録されていません。'));
- for(const [i,row] of rows.entries()){
-  const box=el('div','quote-admin-row');
+ const root=$('adminQuoteRows'),categoryRoot=$('adminQuoteCategories');root.replaceChildren();categoryRoot.replaceChildren();
+ for(const id of ['adminQuoteAdd','addQuoteCategory','newQuoteCategory'])$(id).disabled=!data||busy;
+ adminQuoteFilter=validQuoteFilter(data,adminQuoteFilter);
+ for(const category of quoteCategoryNames(data)){
+  const box=el('div','quote-category-edit'),input=el('input');input.value=category;input.maxLength=80;input.setAttribute('aria-label',category+'のカテゴリ名');
+  const rename=btn('名前変更','',()=>{if(busy)return;try{const n=checkQuoteCategory(data,input.value,category);if(n===category)return;change(()=>{renameQuoteCategory(data,category,n);if(adminQuoteFilter===category)adminQuoteFilter=n;});}catch(e){status(e.message,'error');}});
+  const remove=btn('削除','danger',()=>askAction('見積もりカテゴリを削除しますか？',category+'の項目は削除せず、未分類へ移動します。',()=>{
+   try{change(()=>{removeQuoteCategory(data,category);if(adminQuoteFilter===category)adminQuoteFilter='';});}catch(e){status(e.message,'error');}
+  }));
+  box.append(input,rename,remove);for(const e of box.querySelectorAll('input,button'))e.disabled=busy;categoryRoot.append(box);
+ }
+ renderQuoteNav('adminQuoteCategoryNav',adminQuoteFilter,value=>{if(busy)return;adminQuoteFilter=value;renderAdminQuote();},true);
+ const entries=quoteCatalogEntries(data,adminQuoteFilter);
+ if(!entries.length)root.append(el('p','empty','このカテゴリに見積もり項目はまだ登録されていません。'));
+ for(const {item:row,index:i} of entries){
+  const box=el('div','quote-admin-row'),categoryLabel=el('label','quote-admin-category','カテゴリ'),select=el('select');
+  const unc=el('option','','未分類');unc.value='';select.append(unc);
+  for(const n of quoteCategoryNames(data)){const option=el('option','',n);option.value=n;select.append(option);}
+  select.value=quoteItemCategory(row);select.onchange=()=>change(()=>{if(select.value)row.category=select.value;else delete row.category;});
+  categoryLabel.append(select);
   const name=field('項目名',row.name,v=>row.name=v),price=field('単価（円）',row.price,v=>row.price=v);
   price.querySelector('input').inputMode='numeric';
-  box.append(name,price,del('削除',()=>data.quoteCatalog.splice(i,1),()=>row.name||'未入力の項目','見積もり項目を削除'));
-  for(const e of box.querySelectorAll('input,button'))e.disabled=busy;root.append(box);
+  box.append(categoryLabel,name,price,del('削除',()=>data.quoteCatalog.splice(i,1),()=>row.name||'未入力の項目','見積もり項目を削除'));
+  for(const e of box.querySelectorAll('input,button,select'))e.disabled=busy;root.append(box);
  }
 }
-
+function addQuoteCategory(){
+ if(busy||!data)return;
+ try{const input=$('newQuoteCategory'),n=checkQuoteCategory(data,input.value);change(()=>{(data.quoteCategories??=[]).push(n);adminQuoteFilter=n;});input.value='';}
+ catch(e){status(e.message,'error');}
+}
 function admin(){
  const host=location.hostname.endsWith('.github.io')?location.hostname.slice(0,-10):'',repo=location.pathname.split('/').filter(Boolean)[0]||(host?host+'.github.io':'');
  for(const [id,def] of [['token',''],['owner',host],['repo',repo]]){
@@ -1078,7 +1154,9 @@ function admin(){
  $('confirmPublish').onclick=executePublish;$('cancelPublish').onclick=()=>{closeConfirmation();status('公開をキャンセルしました。編集中の内容は保持されています。');};
  $('checkPages').onclick=()=>checkPublished();
  $('adminExtraCode').oninput=()=>{if(busy||!data)return;data.extraCode=$('adminExtraCode').value;edited();};
- $('adminQuoteAdd').onclick=()=>{if(!busy&&data)change(()=>{(data.quoteCatalog??=[]).push({name:'',price:''});});};
+ $('adminQuoteAdd').onclick=()=>{if(!busy&&data)change(()=>{(data.quoteCatalog??=[]).push({name:'',price:'',...(adminQuoteFilter?{category:adminQuoteFilter}:{})});});};
+ $('addQuoteCategory').onclick=addQuoteCategory;
+ $('newQuoteCategory').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addQuoteCategory();}});
  $('registerMaterial').onclick=registerMaterial;
  $('newMaterialName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();registerMaterial();}});
  $('addCategory').onclick=()=>addAdminCategory('normal');
