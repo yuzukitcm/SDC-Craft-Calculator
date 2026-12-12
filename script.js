@@ -172,7 +172,7 @@ function updateViewerFilters(scroll=false){
  if(scroll)root.scrollTop=0;
 }
 // 小さなウィンドウでは同じDOMをタブで切り替える。個数・検索・カテゴリ・集計は保持。
-const compactViewerQuery='(max-width:950px), (max-height:560px)';
+const compactViewerQuery='(max-width:800px), (max-height:440px)';
 function setCompactViewerPane(pane,focus=false){
  const summary=pane==='summary';
  $('viewer').classList.toggle('compact-summary-active',summary);
