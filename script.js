@@ -202,7 +202,7 @@ function setCompactViewerPane(pane,focus=false){
  const summary=pane==='summary';
  $('viewer').classList.toggle('compact-summary-active',summary);
  $('compactParts').setAttribute('aria-pressed',String(!summary));
- $('compactSummary').setAttribute('aria-pressed',String(summary));
+ $('compactSummary').setAttribute('aria-pressed',String(summary));scheduleMaterialFit();
  if(focus&&window.matchMedia(compactViewerQuery).matches){
   $('compactViewerNav').scrollIntoView({block:'start'});
   if(summary)$('materialSummary').focus({preventScroll:true});
@@ -210,6 +210,7 @@ function setCompactViewerPane(pane,focus=false){
  }
 }
 function initViewerControls(){
+ initMaterialFit();
  $('compactParts').onclick=()=>setCompactViewerPane('parts',true);
  $('compactSummary').onclick=()=>setCompactViewerPane('summary',true);
  const search=$('partSearch');search.oninput=()=>{viewerFilters[activeMode].query=search.value;updateViewerFilters(true);};
@@ -221,6 +222,46 @@ function initViewerControls(){
  };
  $('jumpToSummary').onclick=()=>{if(window.matchMedia(compactViewerQuery).matches)setCompactViewerPane('summary',true);else{$('materialSummary').scrollIntoView({block:'start'});$('materialSummary').focus({preventScroll:true});}};
  $('backToParts').onclick=()=>{if(window.matchMedia(compactViewerQuery).matches)setCompactViewerPane('parts',true);else{$('craft-heading').scrollIntoView({block:'start'});search.focus({preventScroll:true});}};
+}
+// 必要素材の欄だけを実寸で調整。全件を表示し、最小可読サイズでも入らなければ枠を伸ばす。
+const materialFitModes=['normal','compact','dense','tight'];
+let materialFitFrame=0,materialFitObserver=null;
+function chooseMaterialFit(available,measure){
+ let height=0;
+ for(const mode of materialFitModes){height=measure(mode);if(height<=available+1)return {mode,height,overflow:false};}
+ return {mode:'tight',height,overflow:true};
+}
+function fitMaterialSummary(){
+ const viewer=$('viewer'),panel=$('materialSummary');
+ if(!viewer||viewer.hidden||!panel||!panel.getClientRects().length)return;
+ const compact=window.matchMedia(compactViewerQuery).matches;
+ const top=Math.max(8,panel.getBoundingClientRect().top);
+ const footer=document.querySelector('footer'),extra=viewer.querySelector('.extra-access');
+ const reserve=compact?14:(window.innerHeight>=681?(footer?.getBoundingClientRect().height||0)+(extra?.getBoundingClientRect().height||0)+20:16);
+ const available=Math.max(0,(document.documentElement.clientHeight||window.innerHeight)-top-reserve);
+ const result=chooseMaterialFit(available,mode=>{
+  panel.dataset.materialFit=mode;return Math.ceil(panel.getBoundingClientRect().height);
+ });
+ viewer.classList.toggle('material-summary-overflow',result.overflow);
+ if(result.overflow)viewer.style.setProperty('--material-summary-needed',result.height+'px');else viewer.style.removeProperty('--material-summary-needed');
+}
+function scheduleMaterialFit(){
+ if(materialFitFrame)return;
+ materialFitFrame=requestAnimationFrame(()=>{materialFitFrame=0;fitMaterialSummary();});
+}
+function initMaterialFit(){
+ window.addEventListener('resize',scheduleMaterialFit);
+ if(typeof ResizeObserver==='function'){
+  let width=-1;
+  materialFitObserver=new ResizeObserver(entries=>{
+   if(entries.some(entry=>entry.target!==$('materialSummary')||Math.abs(entry.contentRect.width-width)>1)){
+    const panel=entries.find(entry=>entry.target===$('materialSummary'));if(panel)width=panel.contentRect.width;
+    scheduleMaterialFit();
+   }
+  });
+  for(const node of [$('materialSummary'),$('publicTabs'),$('viewer').querySelector('.craft-heading'),$('weightNote')])if(node)materialFitObserver.observe(node);
+ }
+ if(document.fonts?.ready)document.fonts.ready.then(scheduleMaterialFit);
 }
 function recalc(){
  const r=compute(inputs,data?.materialWeights);totals=r.map;
@@ -234,7 +275,7 @@ function recalc(){
  }
  $('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';
  $('mobileCount').textContent=fmt(r.count)+' 個選択中';$('mobileWeight').textContent='必要空き重量：'+$('total').textContent;$('mobileSummaryBar').hidden=r.count===0n;
- updateViewerFilters();
+ updateViewerFilters();scheduleMaterialFit();
 }
 // カテゴリ選択は表示のみ。全パーツの入力・素材合計はそのまま保持する。
 const categoryKey=(c,i)=>JSON.stringify([c.name,i]);
@@ -307,7 +348,7 @@ function initExtra(){
  $('lockExtra').onclick=lockExtra;
  modeButtons();
 }
-async function copy(){const r=compute(inputs,data?.materialWeights);const text=[activeMode==='hidden'?'【黒市民専用・必要素材の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';}catch{prompt('以下をコピーしてください。',text);}}
+async function copy(){const r=compute(inputs,data?.materialWeights);const text=[activeMode==='hidden'?'【黒市民専用・必要素材の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
 // 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
 const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
 const currentTarget=()=>($('owner').value.trim()+'/'+$('repo').value.trim()).toLowerCase();
@@ -1016,6 +1057,7 @@ function showPublicTab(tab){
  document.title='SDC | '+$('calculatorTitle').textContent;
  if(quote){renderQuoteCatalog();updateQuote();}
  if(coin)updateCoin();
+ if(craft)scheduleMaterialFit();
 }
 function quoteCategoryNames(d){return Array.isArray(d?.quoteCategories)?d.quoteCategories:[];}
 function quoteItemCategory(item){return item?.category||'';}
