@@ -352,7 +352,7 @@
         },
         {
           "name": "マニュアルギアボックス",
-          "description": "",
+          "description": "ギアを自分で変える手動の変速にする(ガソリン車だけ)",
           "materials": [
             {
               "name": "ゴム",
