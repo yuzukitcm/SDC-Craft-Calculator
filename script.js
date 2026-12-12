@@ -1010,6 +1010,8 @@ function showPublicTab(tab){
  $('viewer').hidden=quote||!data;$('quoteViewer').hidden=!quote;
  $('load').hidden=quote||Boolean(data);
  $('tabCraft').setAttribute('aria-pressed',String(!quote));$('tabQuote').setAttribute('aria-pressed',String(quote));
+ $('publicRecipeRefresh').hidden=quote||!data;
+ $('craft-heading').textContent=quote?'見積もり計算':activeMode==='hidden'?'黒市民専用クラフト一覧':'クラフト一覧';
  $('calculatorTitle').textContent=quote?'見積計算機':'クラフト素材計算機';
  document.title=quote?'SDC | 見積計算機':'SDC | クラフト素材計算機';
  if(quote){renderQuoteCatalog();updateQuote();}
