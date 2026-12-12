@@ -854,6 +854,12 @@
       "name": "80%",
       "price": 8000000,
       "category": "車両アーマー"
+    },
+    {
+      "name": "100%",
+      "price": 13000000,
+      "category": "車両アーマー",
+      "highlight": true
     }
   ]
 }
