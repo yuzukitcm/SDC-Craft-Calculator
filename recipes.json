@@ -254,6 +254,83 @@
           ]
         }
       ]
+    },
+    {
+      "name": "エンジンスワップ",
+      "recipes": [
+        {
+          "name": "V12エンジン",
+          "description": "",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 350
+            },
+            {
+              "name": "スチール",
+              "amount": 350
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 350
+            }
+          ]
+        },
+        {
+          "name": "I4エンジン",
+          "description": "",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 50
+            },
+            {
+              "name": "スチール",
+              "amount": 50
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 50
+            }
+          ]
+        },
+        {
+          "name": "V6エンジン",
+          "description": "",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 100
+            },
+            {
+              "name": "スチール",
+              "amount": 100
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 100
+            }
+          ]
+        },
+        {
+          "name": "V8エンジン",
+          "description": "",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 200
+            },
+            {
+              "name": "スチール",
+              "amount": 200
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 200
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
