@@ -737,7 +737,8 @@
   "quoteCategories": [
     "修理",
     "ニトロ",
-    "エンジン"
+    "エンジン",
+    "フルカスタム"
   ],
   "quoteCatalog": [
     {
@@ -785,6 +786,12 @@
       "name": "Level4",
       "price": 18000000,
       "category": "エンジン",
+      "highlight": true
+    },
+    {
+      "name": "エンジン4、ブレーキ3、トランス3、アーマー3、ターボ",
+      "price": 59000000,
+      "category": "フルカスタム",
       "highlight": true
     }
   ]
