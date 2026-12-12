@@ -1195,22 +1195,75 @@ function removeQuoteCategory(d,category){
  const i=quoteCategoryNames(d).indexOf(category);if(i>=0)d.quoteCategories.splice(i,1);
  for(const item of d.quoteCatalog||[])if(quoteItemCategory(item)===category)delete item.category;
 }
+// 見積もりの並び順は既存の配列順に保存。別カテゴリの項目は変更しない。
+let quoteDrag=null;
+function orderedQuoteEntries(d,filter){
+ if(filter!==null)return quoteCatalogEntries(d,filter);
+ return [...quoteCategoryNames(d),''].flatMap(c=>quoteCatalogEntries(d,c));
+}
+function moveQuoteOrder(d,kind,category,from,slot){
+ const list=kind==='category'?d.quoteCategories:d.quoteCatalog;
+ if(!Array.isArray(list))return -1;
+ const indices=kind==='category'?list.map((_,i)=>i):list.map((item,i)=>quoteItemCategory(item)===category?i:-1).filter(i=>i>=0);
+ const ordered=indices.map(i=>list[i]);
+ if(!Number.isInteger(from)||!Number.isInteger(slot)||from<0||from>=ordered.length||slot<0||slot>ordered.length)return -1;
+ const target=slot>from?slot-1:slot;
+ if(target===from)return -1;
+ const [item]=ordered.splice(from,1);ordered.splice(target,0,item);
+ for(let i=0;i<indices.length;i++)list[indices[i]]=ordered[i];
+ return target;
+}
+function clearQuoteDrag(){
+ quoteDrag=null;document.querySelectorAll('#adminQuotePane .quote-dragging,#adminQuotePane .quote-drop-before,#adminQuotePane .quote-drop-after').forEach(node=>node.classList.remove('quote-dragging','quote-drop-before','quote-drop-after'));
+}
+function reorderQuote(kind,category,from,slot,focus='handle'){
+ if(busy||!data)return;
+ const to=moveQuoteOrder(data,kind,category,from,slot);clearQuoteDrag();
+ if(to<0)return;
+ edited();renderAdminQuote();
+ const card=Array.from($('adminQuotePane').querySelectorAll('[data-quote-order-kind]')).find(node=>node.dataset.quoteOrderKind===kind&&node.dataset.quoteOrderCategory===category&&Number(node.dataset.quoteOrderIndex)===to);
+ if(card){card.scrollIntoView({block:'nearest'});const control=card.querySelector('[data-quote-control="'+focus+'"]');(control&&!control.disabled?control:card.querySelector('[data-quote-control="handle"]'))?.focus({preventScroll:true});}
+ status((kind==='category'?'カテゴリ':'見積もり項目')+'の順番を変更しました。「公開（保存）」で反映できます。');
+}
+function quoteOrderControls(card,kind,category,index,length,label){
+ card.dataset.quoteOrderKind=kind;card.dataset.quoteOrderCategory=category;card.dataset.quoteOrderIndex=String(index);
+ const bar=el('div','quote-order-controls'),handle=btn('⠿ ドラッグで移動','drag-handle',()=>{});
+ handle.draggable=!busy;handle.disabled=busy;handle.dataset.quoteControl='handle';handle.setAttribute('aria-label',label+'をドラッグして移動');handle.title='ここをつかんで上下にドラッグ';
+ const up=btn('↑','order-button',()=>reorderQuote(kind,category,index,index-1,'up')),down=btn('↓','order-button',()=>reorderQuote(kind,category,index,index+2,'down'));
+ up.disabled=busy||index===0;down.disabled=busy||index===length-1;up.dataset.quoteControl='up';down.dataset.quoteControl='down';up.setAttribute('aria-label',label+'を上へ移動');down.setAttribute('aria-label',label+'を下へ移動');
+ bar.append(handle,el('span','part-order-number',(index+1)+' / '+length),up,down);
+ handle.addEventListener('dragstart',e=>{
+  if(busy){e.preventDefault();return;}
+  clearQuoteDrag();quoteDrag={kind,category,index};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','sdc-quote-order');
+  if(e.dataTransfer.setDragImage)e.dataTransfer.setDragImage(card,Math.min(60,card.offsetWidth),20);card.classList.add('quote-dragging');
+ });
+ handle.addEventListener('dragend',clearQuoteDrag);
+ const allowed=()=>!busy&&quoteDrag&&quoteDrag.kind===kind&&quoteDrag.category===category&&quoteDrag.index!==index;
+ const slotAt=e=>{const rect=card.getBoundingClientRect();return e.clientY<rect.top+rect.height/2?index:index+1;};
+ card.addEventListener('dragover',e=>{if(!allowed())return;e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('#adminQuotePane .quote-drop-before,#adminQuotePane .quote-drop-after').forEach(node=>node.classList.remove('quote-drop-before','quote-drop-after'));card.classList.add(slotAt(e)===index?'quote-drop-before':'quote-drop-after');});
+ card.addEventListener('dragleave',e=>{if(!card.contains(e.relatedTarget))card.classList.remove('quote-drop-before','quote-drop-after');});
+ card.addEventListener('drop',e=>{if(!allowed())return;e.preventDefault();e.stopPropagation();const from=quoteDrag.index,slot=slotAt(e);reorderQuote(kind,category,from,slot);});
+ return bar;
+}
 function renderAdminQuote(){
- const root=$('adminQuoteRows'),categoryRoot=$('adminQuoteCategories');root.replaceChildren();categoryRoot.replaceChildren();
+ const root=$('adminQuoteRows'),categoryRoot=$('adminQuoteCategories');clearQuoteDrag();root.replaceChildren();categoryRoot.replaceChildren();
  for(const id of ['adminQuoteAdd','addQuoteCategory','newQuoteCategory'])$(id).disabled=!data||busy;
  adminQuoteFilter=validQuoteFilter(data,adminQuoteFilter);
- for(const category of quoteCategoryNames(data)){
+ for(const [categoryIndex,category] of quoteCategoryNames(data).entries()){
   const box=el('div','quote-category-edit'),input=el('input');input.value=category;input.maxLength=80;input.setAttribute('aria-label',category+'のカテゴリ名');
   const rename=btn('名前変更','',()=>{if(busy)return;try{const n=checkQuoteCategory(data,input.value,category);if(n===category)return;change(()=>{renameQuoteCategory(data,category,n);if(adminQuoteFilter===category)adminQuoteFilter=n;});}catch(e){status(e.message,'error');}});
   const remove=btn('削除','danger',()=>askAction('見積もりカテゴリを削除しますか？',category+'の項目は削除せず、未分類へ移動します。',()=>{
    try{change(()=>{removeQuoteCategory(data,category);if(adminQuoteFilter===category)adminQuoteFilter='';});}catch(e){status(e.message,'error');}
   }));
-  box.append(input,rename,remove);for(const e of box.querySelectorAll('input,button'))e.disabled=busy;categoryRoot.append(box);
+  box.append(input,rename,remove);for(const e of box.querySelectorAll('input,button'))e.disabled=busy;box.prepend(quoteOrderControls(box,'category','',categoryIndex,quoteCategoryNames(data).length,category));categoryRoot.append(box);
  }
  renderQuoteNav('adminQuoteCategoryNav',adminQuoteFilter,value=>{if(busy)return;adminQuoteFilter=value;renderAdminQuote();},true);
- const entries=quoteCatalogEntries(data,adminQuoteFilter);
+ const entries=orderedQuoteEntries(data,adminQuoteFilter);
  if(!entries.length)root.append(el('p','empty','このカテゴリに見積もり項目はまだ登録されていません。'));
+ let lastCategory=null;
  for(const {item:row,index:i} of entries){
+  const category=quoteItemCategory(row),siblings=quoteCatalogEntries(data,category),index=siblings.findIndex(entry=>entry.item===row);
+  if(category!==lastCategory){root.append(el('h4','quote-admin-group-heading',category||'未分類'));lastCategory=category;}
   const box=el('div','quote-admin-row'),categoryLabel=el('label','quote-admin-category','カテゴリ'),select=el('select');
   const unc=el('option','','未分類');unc.value='';select.append(unc);
   for(const n of quoteCategoryNames(data)){const option=el('option','',n);option.value=n;select.append(option);}
@@ -1219,7 +1272,7 @@ function renderAdminQuote(){
   const name=field('項目名',row.name,v=>row.name=v),price=field('単価（円）',row.price,v=>row.price=v);
   price.querySelector('input').inputMode='numeric';
   box.append(categoryLabel,name,price,del('削除',()=>data.quoteCatalog.splice(i,1),()=>row.name||'未入力の項目','見積もり項目を削除'));
-  for(const e of box.querySelectorAll('input,button,select'))e.disabled=busy;root.append(box);
+  for(const e of box.querySelectorAll('input,button,select'))e.disabled=busy;box.prepend(quoteOrderControls(box,'item',category,index,siblings.length,row.name||'未入力の項目'));root.append(box);
  }
 }
 function addQuoteCategory(){

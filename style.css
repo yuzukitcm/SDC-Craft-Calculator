@@ -685,3 +685,18 @@ body:has(#coinViewer:not([hidden])) main{padding:10px 12px}
 #coinCopyText{display:block;width:100%;font:inherit;color:var(--text);background:#081522;border:1px solid #42688a;border-radius:7px;padding:8px}
 @media(max-width:700px){.coin-layout{grid-template-columns:1fr}.coin-entry,.coin-result{padding:13px}}
 @media(max-width:390px){.public-heading-left .calculator-switch{width:100%}.public-heading-left .calculator-switch button{white-space:normal;padding:4px 6px;font-size:13px}}
+
+
+/* 見積もり管理のカテゴリ・項目のドラッグ並べ替え。 */
+#adminQuotePane .quote-order-controls{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+#adminQuotePane .quote-order-controls .drag-handle{cursor:grab;min-height:34px;padding:4px 9px;font-size:13px;touch-action:auto}
+#adminQuotePane .quote-order-controls .drag-handle:active{cursor:grabbing}
+#adminQuotePane .quote-order-controls .part-order-number{margin-right:auto;font-size:12px;color:var(--muted)}
+#adminQuotePane .quote-order-controls .order-button{min-height:34px;min-width:36px;padding:3px 7px}
+#adminQuotePane .quote-category-edit,#adminQuotePane .quote-admin-row{position:relative;scroll-margin-top:240px}
+#adminQuotePane .quote-category-edit{padding:7px;border:1px solid #34536a;border-radius:8px;background:#10263c}
+#adminQuotePane .quote-admin-group-heading{padding:7px 10px;margin-top:6px;background:#17324d;color:#94d6ff;border-left:3px solid #72c4ff;border-radius:5px}
+#adminQuotePane .quote-dragging{opacity:.5}
+#adminQuotePane .quote-drop-before{box-shadow:0 -3px #72c4ff}
+#adminQuotePane .quote-drop-after{box-shadow:0 3px #72c4ff}
+@media(max-width:600px){#adminQuotePane .quote-order-controls .order-button{min-height:40px;min-width:40px}}
