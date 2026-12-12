@@ -621,7 +621,29 @@ function exportJSON(){
  }catch(e){status(e.message,'error');}
 }
 // 隠しレシピ限定。画像は別のサンドボックス内でOCRし、管理トークンにアクセスさせない。
-let ocrTarget=null,ocrImage=null,ocrURL=null,ocrFrame=null,ocrTimer=null,ocrJob=0,ocrRows=[],ocrCrop=null,ocrPointer=null;
+let ocrTarget=null,ocrImage=null,ocrURL=null,ocrFrame=null,ocrTimer=null,ocrJob=0,ocrRows=[],ocrCrop=null,ocrPartCrop=null,ocrRegion='materials',ocrPointer=null;
+
+// 登録済みの正式名称を優先。短い名称や僅差の候補は自動置換しない。
+function ocrNameKey(s){return String(s??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
+function ocrComparisonKey(s){return ocrNameKey(s).replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));}
+function ocrDistance(a,b){
+ let row=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=0;i<a.length;i++){const next=[i+1];for(let k=0;k<b.length;k++)next.push(Math.min(next[k]+1,row[k+1]+1,row[k]+(a[i]===b[k]?0:1)));row=next;}
+ return row[b.length];
+}
+function matchRegisteredName(raw,known){
+ const key=ocrComparisonKey(raw);if(!key)return {kind:'empty',name:'',suggestions:[]};
+ const exact=known.filter(n=>ocrComparisonKey(n)===key);
+ if(exact.length===1)return {kind:'exact',name:exact[0],suggestions:[]};
+ if(exact.length>1)return {kind:'ambiguous',name:'',suggestions:exact};
+ const ranked=[...new Set(known)].map(name=>({name,d:ocrDistance(key,ocrComparisonKey(name))})).sort((a,b)=>a.d-b.d);
+ const best=ranked[0],limit=key.length>=8?2:1;
+ if(best&&key.length>=4&&ocrComparisonKey(best.name).length>=4&&best.d<=limit&&(!ranked[1]||ranked[1].d>best.d))
+  return {kind:'near',name:best.name,suggestions:[best.name]};
+ const suggestions=ranked.filter(x=>x.d<=1&&key.length>=2).slice(0,3).map(x=>x.name);
+ return {kind:'unknown',name:String(raw??'').trim(),suggestions};
+}
+
 function normalizeOCRName(value){return String(value??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
 function isOCRMaterialName(name){
  return Boolean(name&&/[\p{L}]/u.test(name)&&!/(?:所持|労働|重量|数量|作成|出力|合計|必要数|素材不足|クラフト|レシピ|検索|不足しています|^素材$|^total$|^weight$)/i.test(name));
@@ -673,10 +695,12 @@ function parseOCRText(text,known=[],ratioOnly=false){
 }
 function checkedOCRMaterials(rows,known){
  if(!rows.length)throw Error('素材候補を追加してください。');
- const map=new Map(),canonical=new Map(known.map(n=>[normalizeOCRName(n),n]));
+ const map=new Map();
  for(const row of rows){
-  const raw=String(row.name??'').trim(),name=canonical.get(normalizeOCRName(raw))||raw,amount=Number(row.amount);
+  const raw=String(row.name??'').trim(),match=matchRegisteredName(raw,known),name=match.kind==='exact'||match.kind==='near'?match.name:raw,amount=Number(row.amount);
   if(!name||!String(row.amount??'').trim()||!Number.isSafeInteger(amount)||amount<1||amount>MAX)throw Error('素材名と必要数（正の整数）を確認してください。');
+  if(match.kind==='ambiguous')throw Error('素材名の候補を確認してください：'+raw);
+  if(match.kind!=='exact'&&match.kind!=='near'&&!row.allowNew)throw Error('未登録素材「'+raw+'」は新規登録を許可してください。');
   const total=(map.get(name)||0)+amount;if(total>MAX)throw Error(name+'の合計個数が上限を超えています。');map.set(name,total);
  }
  return [...map].map(([name,amount])=>({name,amount}));
@@ -688,14 +712,14 @@ function stopOCR(){
 function closeOCR(){
  stopOCR();ocrTarget=null;ocrImage=null;ocrRows=[];
  if(ocrURL){URL.revokeObjectURL(ocrURL);ocrURL=null;}
- $('ocrPreview').removeAttribute('src');$('ocrPreviewWrap').hidden=true;$('ocrSelection').hidden=true;ocrCrop=null;ocrPointer=null;$('ocrFile').value='';
+ $('ocrPreview').removeAttribute('src');$('ocrPreviewWrap').hidden=true;$('ocrSelection').hidden=true;ocrCrop=null;ocrPartCrop=null;ocrPointer=null;$('ocrFile').value='';$('ocrPartSelection').hidden=true;$('ocrPartStatus').textContent='';
  $('ocrPanel').hidden=true;
 }
 function openOCR(category,recipe){
  if(busy||!data?.hiddenCategories?.includes(category))return;
  if(adminTab!=='hidden')switchAdminTab('hidden');
  closeOCR();ocrTarget={category,recipe};$('ocrTarget').textContent=category.name+' / '+(recipe?recipe.name+'（素材を置換）':'新規パーツ');
- $('ocrPartName').value=recipe?.name||'';$('ocrText').value='';$('ocrStatus').textContent='画像を貼り付けてください。';$('ocrUnmatched').textContent='';
+ $('ocrPartName').value=recipe?.name||'';$('ocrPartStatus').textContent='画像の出力アイテム欄から読み取ります。';$('ocrText').value='';$('ocrStatus').textContent='画像を貼り付けてください。';$('ocrUnmatched').textContent='';
  renderOCRRows();$('ocrPanel').hidden=false;$('ocrScan').disabled=true;
  $('ocrPanel').scrollIntoView({block:'start'});$('ocrDrop').focus({preventScroll:true});
 }
@@ -712,23 +736,44 @@ function registerOCRMaterials(d,materials){
  return added;
 }
 function ocrNewNames(rows,known){
- const existing=new Set(known.map(normalizeOCRName)),found=new Map();
- for(const row of rows){const n=String(row.name??'').trim(),key=normalizeOCRName(n);if(n&&!existing.has(key)&&!found.has(key))found.set(key,n);}
+ const found=new Map();
+ for(const row of rows){const n=String(row.name??'').trim(),key=normalizeOCRName(n),match=matchRegisteredName(n,known);if(n&&row.allowNew&&match.kind==='unknown'&&!found.has(key))found.set(key,n);}
  return [...found.values()];
 }
 function updateOCRNewSummary(){
  const names=ocrNewNames(ocrRows,materialNames(data));
  $('ocrNewSummary').textContent=names.length?'適用時に新規登録：'+names.join('、')+'（重量は未設定）':'';
 }
+function reconcileOCRRow(row,known){
+ const raw=String(row.name??'').trim(),match=matchRegisteredName(raw,known);
+ if(match.kind==='exact'||match.kind==='near'){
+  if(match.kind==='near'&&raw!==match.name)row.note=[row.note,'登録素材「'+match.name+'」に照合（元の認識：'+raw+'）。画像で確認してください。'].filter(Boolean).join(' / ');
+  row.name=match.name;row.allowNew=false;
+ }
+ return match;
+}
 function renderOCRRows(){
- const root=$('ocrRows');root.replaceChildren();updateOCRNewSummary();
+ const root=$('ocrRows');root.replaceChildren();const known=materialNames(data);for(const row of ocrRows)reconcileOCRRow(row,known);updateOCRNewSummary();
  if(!ocrRows.length){root.append(el('p','muted','素材候補はまだありません。'));return;}
  for(const [i,row] of ocrRows.entries()){
   const line=el('div','ocr-row'),name=el('input'),amount=el('input');
   name.value=row.name;name.placeholder='素材名を確認';name.setAttribute('aria-label','素材候補'+(i+1)+'の名前');name.setAttribute('list','ocrKnownNames');
   amount.type='number';amount.min='1';amount.max=String(MAX);amount.step='1';amount.value=row.amount;amount.placeholder='要確認';amount.setAttribute('aria-label','素材候補'+(i+1)+'の必要数');
-  name.oninput=()=>{row.name=name.value;updateOCRNewSummary();};amount.oninput=()=>row.amount=amount.value;
-  line.append(name,amount,btn('削除','danger',()=>{ocrRows.splice(i,1);renderOCRRows();}));if(row.note)line.append(el('small','ocr-row-note',row.note));root.append(line);
+  const approval=el('label','ocr-new-approval'),check=el('input');check.type='checkbox';check.checked=Boolean(row.allowNew);approval.append(check,el('span','','新規登録を許可（登録済みにない場合のみ）'));
+  const hint=el('small','ocr-row-note',row.note||'');
+  const updateChoice=()=>{
+   const m=matchRegisteredName(row.name,known);
+   approval.hidden=m.kind!=='unknown'||!String(row.name).trim();
+   if(approval.hidden){row.allowNew=false;check.checked=false;}
+   hint.textContent=[row.note,m.suggestions.length?'登録済み候補：'+m.suggestions.join(' / '):''].filter(Boolean).join(' / ');
+   hint.hidden=!hint.textContent;
+   updateOCRNewSummary();
+  };
+  name.oninput=()=>{row.name=name.value;row.allowNew=false;check.checked=false;row.note='';updateChoice();};
+  name.onchange=()=>{reconcileOCRRow(row,known);name.value=row.name;updateChoice();};
+  check.onchange=()=>{row.allowNew=check.checked;updateOCRNewSummary();};
+  amount.oninput=()=>row.amount=amount.value;
+  line.append(name,amount,btn('削除','danger',()=>{ocrRows.splice(i,1);renderOCRRows();}),approval,hint);root.append(line);updateChoice();
  }
  const options=el('datalist');options.id='ocrKnownNames';for(const n of materialNames(data)){const op=el('option');op.value=n;options.append(op);}root.append(options);
 }
@@ -741,10 +786,10 @@ async function scanOCR(){
  if(!ocrImage||!ocrTarget||busy)return;
  stopOCR();const job=ocrJob,file=ocrImage;$('ocrScan').disabled=true;$('ocrStatus').textContent='OCRエンジンを読み込んでいます…';
  try{
-  const prepared=await prepareOCRImage(file);const bytes=await prepared.arrayBuffer();if(job!==ocrJob)return;
+  const prepared=await prepareOCRImage(file,ocrCrop);const bytes=await prepared.arrayBuffer();const partBytes=ocrPartCrop?await (await prepareOCRImage(file,ocrPartCrop)).arrayBuffer():null;if(job!==ocrJob)return;
   const frame=el('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.title='画像文字認識';ocrFrame=frame;
-  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data)},'*',[bytes]);};
-  frame.src='ocr-frame.html?v=3';document.body.append(frame);
+  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,partBytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data),knownParts:[...new Set([...allCategories(data).flatMap(c=>c.recipes.map(r=>r.name)),...materialNames(data)])]},'*',partBytes?[bytes,partBytes]:[bytes]);};
+  frame.src='ocr-frame.html?v=4';document.body.append(frame);
   ocrTimer=setTimeout(()=>{if(job===ocrJob){stopOCR();$('ocrStatus').textContent='読み取りがタイムアウトしました。画像を小さくするか、文字を手入力してください。';}},180000);
  }catch(e){if(job===ocrJob){stopOCR();$('ocrStatus').textContent='画像を読み込めませんでした。';}}
 }
@@ -766,19 +811,23 @@ function applyOCR(){
 }
 // 範囲指定・拡大・明暗補正は端末内。画像の素材欄以外をOCRに渡さない。
 function defaultOCRCrop(mode){return mode==='game'?{x:.39,y:.52,w:.25,h:.23}:null;}
+function defaultOCRPartCrop(mode){return mode==='game'?{x:.424,y:.373,w:.19,h:.03}:null;}
 function showOCRCrop(){
- const mark=$('ocrSelection');mark.hidden=!ocrCrop;
- if(ocrCrop){mark.style.left=(ocrCrop.x*100)+'%';mark.style.top=(ocrCrop.y*100)+'%';mark.style.width=(ocrCrop.w*100)+'%';mark.style.height=(ocrCrop.h*100)+'%';}
+ for(const [id,box] of [['ocrSelection',ocrCrop],['ocrPartSelection',ocrPartCrop]]){
+  const mark=$(id);mark.hidden=!box;
+  if(box){mark.style.left=(box.x*100)+'%';mark.style.top=(box.y*100)+'%';mark.style.width=(box.w*100)+'%';mark.style.height=(box.h*100)+'%';}
+ }
+ $('ocrSelectMaterials').setAttribute('aria-pressed',String(ocrRegion==='materials'));$('ocrSelectPart').setAttribute('aria-pressed',String(ocrRegion==='part'));
 }
-function resetOCRCrop(){ocrCrop=defaultOCRCrop($('ocrMode').value);showOCRCrop();}
+function resetOCRCrop(){ocrCrop=defaultOCRCrop($('ocrMode').value);ocrPartCrop=defaultOCRPartCrop($('ocrMode').value);ocrRegion='materials';showOCRCrop();}
 function cropPoint(e){
  const rect=$('ocrPreview').getBoundingClientRect();
  return {x:Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width)),y:Math.min(1,Math.max(0,(e.clientY-rect.top)/rect.height))};
 }
-async function prepareOCRImage(file){
+async function prepareOCRImage(file,crop){
  const image=await createImageBitmap(file);
  try{
-  const box=ocrCrop||{x:0,y:0,w:1,h:1};
+  const box=crop||{x:0,y:0,w:1,h:1};
   const x=Math.floor(box.x*image.width),y=Math.floor(box.y*image.height);
   const w=Math.max(1,Math.min(image.width-x,Math.ceil(box.w*image.width))),h=Math.max(1,Math.min(image.height-y,Math.ceil(box.h*image.height)));
   const scale=Math.min(5,Math.max(1,2100/w),3400/Math.max(w,h));
@@ -804,6 +853,7 @@ function initOCR(){
  $('ocrAddRow').onclick=()=>{ocrRows.push({name:'',amount:1});renderOCRRows();};
  $('ocrApply').onclick=applyOCR;$('ocrFile').onchange=e=>acceptOCRImage(e.target.files[0]);
  $('ocrPaste').onclick=pasteOCRImage;$('ocrMode').onchange=resetOCRCrop;$('ocrResetCrop').onclick=resetOCRCrop;
+ $('ocrSelectMaterials').onclick=()=>{ocrRegion='materials';showOCRCrop();};$('ocrSelectPart').onclick=()=>{ocrRegion='part';showOCRCrop();};
  document.addEventListener('paste',e=>{
   if(!ocrTarget||adminTab!=='hidden'||$('ocrPanel').hidden||busy)return;
   const file=clipboardImage(e.clipboardData);
@@ -812,8 +862,8 @@ function initOCR(){
  });
  const preview=$('ocrPreview');
  preview.addEventListener('pointerdown',e=>{if(!ocrImage||e.button!==0)return;e.preventDefault();ocrPointer=cropPoint(e);preview.setPointerCapture(e.pointerId);});
- preview.addEventListener('pointermove',e=>{if(!ocrPointer)return;const p=cropPoint(e);ocrCrop={x:Math.min(p.x,ocrPointer.x),y:Math.min(p.y,ocrPointer.y),w:Math.abs(p.x-ocrPointer.x),h:Math.abs(p.y-ocrPointer.y)};showOCRCrop();});
- preview.addEventListener('pointerup',()=>{ocrPointer=null;if(ocrCrop&&(ocrCrop.w<.015||ocrCrop.h<.015))resetOCRCrop();});
+ preview.addEventListener('pointermove',e=>{if(!ocrPointer)return;const p=cropPoint(e);const box={x:Math.min(p.x,ocrPointer.x),y:Math.min(p.y,ocrPointer.y),w:Math.abs(p.x-ocrPointer.x),h:Math.abs(p.y-ocrPointer.y)};if(ocrRegion==='part')ocrPartCrop=box;else ocrCrop=box;showOCRCrop();});
+ preview.addEventListener('pointerup',()=>{ocrPointer=null;const box=ocrRegion==='part'?ocrPartCrop:ocrCrop;if(box&&(box.w<.008||box.h<.008)){if(ocrRegion==='part')ocrPartCrop=defaultOCRPartCrop($('ocrMode').value);else ocrCrop=defaultOCRCrop($('ocrMode').value);showOCRCrop();}});
  preview.addEventListener('pointercancel',()=>{ocrPointer=null;resetOCRCrop();});
  const drop=$('ocrDrop');drop.addEventListener('dragover',e=>{e.preventDefault();});
  drop.addEventListener('drop',e=>{e.preventDefault();acceptOCRImage(e.dataTransfer.files[0]);});
@@ -822,6 +872,7 @@ function initOCR(){
   if(e.data.kind==='sdc-ocr-progress'){$('ocrStatus').textContent=String(e.data.stage||'読み取り中…').slice(0,100)+' '+Math.round(Math.min(1,Math.max(0,Number(e.data.progress)||0))*100)+'%';}
   else if(e.data.kind==='sdc-ocr-result'){
    const text=String(e.data.text||'').slice(0,100000);stopOCR();$('ocrText').value=text;
+   const part=String(e.data.partName||'').trim().slice(0,150);if(part){if(!ocrTarget.recipe||!$('ocrPartName').value.trim())$('ocrPartName').value=part;$('ocrPartStatus').textContent='読み取り候補：'+part+(e.data.partNote?' / '+String(e.data.partNote).slice(0,180):'');}else $('ocrPartStatus').textContent='パーツ名を読み取れませんでした。金色の枠を調整するか手入力してください。';
    if(Array.isArray(e.data.rows)&&e.data.rows.length){
     ocrRows=e.data.rows.slice(0,40).map(r=>({name:String(r.name||'').slice(0,150),amount:Number.isSafeInteger(r.amount)&&r.amount>0&&r.amount<=MAX?r.amount:'',note:String(r.note||'').slice(0,200)}));
     $('ocrUnmatched').textContent=String(e.data.warning||'').slice(0,2000);

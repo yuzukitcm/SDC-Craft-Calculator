@@ -1,5 +1,27 @@
 'use strict';
 let started=false;
+
+// 登録済みの正式名称を優先。短い名称や僅差の候補は自動置換しない。
+function ocrNameKey(s){return String(s??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
+function ocrComparisonKey(s){return ocrNameKey(s).replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));}
+function ocrDistance(a,b){
+ let row=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=0;i<a.length;i++){const next=[i+1];for(let k=0;k<b.length;k++)next.push(Math.min(next[k]+1,row[k+1]+1,row[k]+(a[i]===b[k]?0:1)));row=next;}
+ return row[b.length];
+}
+function matchRegisteredName(raw,known){
+ const key=ocrComparisonKey(raw);if(!key)return {kind:'empty',name:'',suggestions:[]};
+ const exact=known.filter(n=>ocrComparisonKey(n)===key);
+ if(exact.length===1)return {kind:'exact',name:exact[0],suggestions:[]};
+ if(exact.length>1)return {kind:'ambiguous',name:'',suggestions:exact};
+ const ranked=[...new Set(known)].map(name=>({name,d:ocrDistance(key,ocrComparisonKey(name))})).sort((a,b)=>a.d-b.d);
+ const best=ranked[0],limit=key.length>=8?2:1;
+ if(best&&key.length>=4&&ocrComparisonKey(best.name).length>=4&&best.d<=limit&&(!ranked[1]||ranked[1].d>best.d))
+  return {kind:'near',name:best.name,suggestions:[best.name]};
+ const suggestions=ranked.filter(x=>x.d<=1&&key.length>=2).slice(0,3).map(x=>x.name);
+ return {kind:'unknown',name:String(raw??'').trim(),suggestions};
+}
+
 const normalize=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 function canvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
 function section(source,x,y,w,h,variant='soft',pad=12){
@@ -48,21 +70,38 @@ function nameResult(results,known){
  if(matches.length>1)return {name:'',note:'素材名の候補が一致しません：'+matches.join(' / ')};
  names.sort((a,b)=>b.confidence-a.confidence);
  if(!names.length)return {name:'',note:'素材名を確認してください。'};
- const raw=names[0].text,key=normalize(raw);
- const guesses=known.map(n=>({name:n,d:editDistance(key,normalize(n))})).sort((a,b)=>a.d-b.d);
- const suggestion=key.length>=3&&guesses[0]?.d<=1&&guesses[0]?.d!==guesses[1]?.d?'。近い登録素材：'+guesses[0].name:'';
- return {name:raw,note:'未照合の素材名（画像で確認）'+suggestion};
+ const near=[...new Set(names.map(n=>matchRegisteredName(n.text,known)).filter(m=>m.kind==='near').map(m=>m.name))];
+ if(near.length===1)return {name:near[0],note:'登録済み名称との類似照合。画像で確認してください。'};
+ if(near.length>1)return {name:'',note:'登録済み候補が一致しません：'+near.join(' / ')};
+ const raw=names[0].text,match=matchRegisteredName(raw,known);
+ return {name:raw,note:'未照合の名称（画像で確認）'+(match.suggestions.length?'。登録済み候補：'+match.suggestions.join(' / '):'')};
 }
 window.addEventListener('message',async e=>{
  if(started||e.source!==parent||e.data?.kind!=='sdc-ocr-start')return;
- started=true;const {job,bytes,type,mode}=e.data;
+ started=true;const {job,bytes,partBytes,type,mode}=e.data;
  const known=Array.isArray(e.data.known)?e.data.known.filter(n=>typeof n==='string').slice(0,2000):[];
- const send=(kind,extra={})=>parent.postMessage({kind,job,...extra},e.origin);
+ let partName='',partNote='';
+ const send=(kind,extra={})=>parent.postMessage({kind,job,...(kind==='sdc-ocr-result'?{partName,partNote}:{}),...extra},e.origin);
  let worker,image;let stage='OCRエンジンを読み込んでいます…',structured=false;
  try{
   if(!globalThis.Tesseract)throw Error('OCR library unavailable');
   worker=await Tesseract.createWorker(['jpn','eng'],1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',cacheMethod:'none',logger:m=>{if(!structured)send('sdc-ocr-progress',{stage,progress:m.progress});}});
   const read=async(c,psm,whitelist='')=>{await worker.setParameters({tessedit_pageseg_mode:String(psm),tessedit_char_whitelist:whitelist,preserve_interword_spaces:'1',user_defined_dpi:'300'});return (await worker.recognize(c)).data;};
+  if(partBytes){
+   stage='出力アイテム名を読み取り中…';
+   const partImage=await createImageBitmap(new Blob([partBytes],{type:'image/png'}));
+   try{
+    const pc=canvas(partImage.width,partImage.height);pc.getContext('2d').drawImage(partImage,0,0);
+    const results=[];
+    for(const variant of ['soft','contrast','hard']){
+     const result=await read(section(pc,0,0,pc.width,pc.height,variant),7);
+     result.text=String(result.text||'').replace(/(?:[×xX]\s*\d+)\s*$/,'').trim();
+     results.push(result);
+    }
+    const part=nameResult(results,Array.isArray(e.data.knownParts)?e.data.knownParts.filter(n=>typeof n==='string').slice(0,2000):[]);
+    partName=part.name;partNote=part.note;
+   }finally{partImage.close();}
+  }
   const file=new Blob([bytes],{type});
   if(mode!=='game'){stage='画像全体を読み取り中…';const result=await read(file,6);send('sdc-ocr-result',{text:result.text||''});return;}
   image=await createImageBitmap(file);const src=canvas(image.width,image.height),ctx=src.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);

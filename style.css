@@ -299,3 +299,12 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 
 .ocr-row-note{grid-column:1/-1;color:#ffcf7b;font-size:12px;line-height:1.45}
 .ocr-row input::placeholder{color:#ffcf7b}
+
+/* OCR：出力アイテム名と素材欄を別々に指定し、新規登録を確認 */
+.ocr-region-controls{display:flex;gap:6px;flex-wrap:wrap}
+.ocr-region-controls button[aria-pressed=true]{border-color:#74d8ff;background:#1b5481}
+#ocrSelectPart[aria-pressed=true]{border-color:#e6b95d;background:#433522}
+#ocrPartSelection{position:absolute;pointer-events:none;border:2px solid #e6b95d;box-shadow:0 0 0 1px #06131e;background:#e6b95d15}
+.ocr-new-approval{grid-column:1/-1;display:flex;gap:8px;align-items:center;color:#ffcf7b;padding:4px 0}
+.ocr-new-approval input{width:17px;height:17px;min-height:0;margin:0;flex:none}
+#ocrPartStatus{color:var(--ice)}
