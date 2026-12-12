@@ -32,6 +32,60 @@
               "amount": 2
             }
           ]
+        },
+        {
+          "name": "エンジンオイル",
+          "description": "エンジンオイルを修理",
+          "materials": [
+            {
+              "name": "アルミニウム",
+              "amount": 2
+            },
+            {
+              "name": "プラスチック",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "name": "クラッチ交換",
+          "description": "クラッチを修理",
+          "materials": [
+            {
+              "name": "金属スクラップ",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "name": "エアフィルター",
+          "description": "エアフィルターを修理",
+          "materials": [
+            {
+              "name": "プラスチック",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "name": "スパークプラグ",
+          "description": "スパークプラグを修理(4個消費)",
+          "materials": [
+            {
+              "name": "ガラス",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "name": "ブレーキパッド交換",
+          "description": "ブレーキパッドを修理(4個消費)",
+          "materials": [
+            {
+              "name": "ゴム",
+              "amount": 2
+            }
+          ]
         }
       ]
     }
