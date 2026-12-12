@@ -181,3 +181,28 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .action-confirm strong{color:#ffd8da}
 .action-confirm p{font-size:13px;color:var(--text);overflow-wrap:anywhere}
 .action-confirm .danger{background:#a63547;border-color:#f28794;color:white}
+
+
+/* カテゴリナビと大きな区切り。色だけに依存せず名称・件数で識別。 */
+.category-color-0{--category-accent:#59bfff}
+.category-color-1{--category-accent:#69d9b5}
+.category-color-2{--category-accent:#ffc76b}
+.category-color-3{--category-accent:#bea7ff}
+.category-color-4{--category-accent:#f3a5bd}
+.category-color-5{--category-accent:#86dbe2}
+.category-nav{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:7px 0 5px;margin-top:4px;min-width:0}
+.category-nav-label{flex:none;color:var(--muted);font-size:11px;font-weight:700;margin-right:3px}
+.category-nav .category-tab{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 10px;white-space:nowrap;font-size:12px;background:#10263c;border:1px solid #34536a;color:var(--text);border-left:3px solid var(--category-accent,#78baf3)}
+.category-nav .category-tab[aria-pressed=true]{background:#1b5481;border-color:var(--category-accent,#78baf3);color:#fff;box-shadow:inset 0 0 0 1px var(--category-accent,#78baf3)}
+.category-tab-count{font-size:10px;color:#d5eaff;background:#081a2b;border-radius:9px;padding:0 6px;font-variant-numeric:tabular-nums}
+.category-filter-note{font-size:11px;margin:0 0 3px}
+#viewer #recipes .category{padding:12px;border:1px solid #355774;border-radius:12px;margin:12px 0 18px;background:#091827;border-top:3px solid var(--category-accent,#59bfff)}
+#viewer #recipes .category:first-child{margin-top:5px}
+#viewer #recipes .category h3.category-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:9px 12px;border-left:4px solid var(--category-accent,#59bfff);border-radius:5px;background:#17324d;color:var(--category-accent,#59bfff);font-size:20px;line-height:1.3}
+.category-title{font-weight:850;min-width:0;overflow-wrap:anywhere}
+.category-part-count{flex:none;font-size:11px;font-weight:650;color:#d6e9fa;background:#0b2034;border-radius:10px;padding:3px 8px}
+#viewer.hidden-mode #recipes .category h3.category-heading{background:#24253b}
+.admin-category-banner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#152f48;border-left:4px solid var(--category-accent,#59bfff);padding:9px 12px;border-radius:5px;margin-bottom:10px}
+.admin-category-banner strong{font-size:17px;color:var(--category-accent,#59bfff)}
+.admin-category-banner span{font-size:11px;color:var(--muted)}
+@media(max-width:600px){#viewer #recipes .category{padding:8px}#viewer #recipes .category h3.category-heading{font-size:17px;padding:8px} .category-nav .category-tab{min-height:36px}}
