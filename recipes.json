@@ -393,6 +393,66 @@
           ]
         }
       ]
+    },
+    {
+      "name": "駆動系",
+      "recipes": [
+        {
+          "name": "AWD駆動系",
+          "description": "四駆",
+          "highlight": true,
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 150
+            },
+            {
+              "name": "スチール",
+              "amount": 150
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 150
+            }
+          ]
+        },
+        {
+          "name": "RWD駆動系",
+          "description": "後輪駆動 ドリフト車にする場合オススメ",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 60
+            },
+            {
+              "name": "スチール",
+              "amount": 60
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 60
+            }
+          ]
+        },
+        {
+          "name": "FWD駆動系",
+          "description": "前輪駆動 変人しか使わん",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 60
+            },
+            {
+              "name": "スチール",
+              "amount": 60
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 60
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
