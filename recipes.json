@@ -518,6 +518,26 @@
               "amount": 50
             }
           ]
+        },
+        {
+          "name": "NOSボトル(詰め替え)",
+          "description": "空のボトルから作る",
+          "materials": [
+            {
+              "name": "空のNOSボトル",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "name": "NOSカラーインジェクター",
+          "description": "NOSの吹く煙の色を変更する",
+          "materials": [
+            {
+              "name": "アルミニウム",
+              "amount": 20
+            }
+          ]
         }
       ]
     }
