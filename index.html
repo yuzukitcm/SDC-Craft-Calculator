@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=28"><script src="script.js?v=33" defer></script>
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=29"><script src="script.js?v=34" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -32,11 +32,16 @@
  <div id="extraUnlocked" hidden><div class="extra-tabs" role="group" aria-label="計算機切り替え"><button id="normalMode" type="button" aria-pressed="true">通常計算機</button><button id="hiddenMode" type="button" aria-pressed="false">黒市民専用計算機</button><button id="lockExtra" type="button" class="subtle-button">隠す</button></div></div>
 </div><div id="mobileSummaryBar" class="mobile-summary-bar" hidden><div><strong id="mobileCount">0 個選択中</strong><span id="mobileWeight">必要空き重量：0 g</span></div><button id="jumpToSummary" type="button" class="primary">素材合計を見る</button></div></section>
 <section id="quoteViewer" hidden aria-labelledby="craft-heading">
- <div class="quote-layout"><section class="panel quote-items"><p class="muted">登録済みの作業・パーツを選択、または自由入力してください。金額はゲーム内の円です。</p>
- <nav id="quoteCategoryNav" class="quote-category-nav" aria-label="見積もりカテゴリ"></nav><div class="quote-add"><label for="quoteCatalog">登録済み項目<select id="quoteCatalog"></select></label><button id="quoteAddCatalog" type="button" class="primary">追加</button><button id="quoteAddManual" type="button">＋ 自由入力</button></div>
- <div id="quoteRows"></div></section>
- <aside class="panel quote-summary"><h2>お見積もり合計</h2><div class="quote-total" aria-live="polite"><span>合計金額</span><strong id="quoteTotal">0 円</strong></div><p id="quoteWarning" role="status" class="muted"></p><button id="quoteCopy" class="primary" type="button" disabled>見積もりをコピー</button><button id="quoteReset" type="button">全リセット</button><p id="quoteStatus" class="muted" role="status"></p><label id="quoteCopyFallback" hidden>コピー用見積もり<textarea id="quoteCopyText" readonly rows="6"></textarea></label></aside></div>
- </section>
+ <p class="muted quote-guide">項目の＋・−で数量を変更すると、見積もりに自動で反映されます。</p>
+ <nav id="quoteCategoryNav" class="quote-category-nav" aria-label="見積もりカテゴリ"></nav>
+ <div id="quotePriceList" class="quote-price-list"></div>
+ <details class="panel quote-manual"><summary>その他の項目（自由入力）</summary><button id="quoteAddManual" type="button">＋ 自由入力を追加</button><div id="quoteRows"></div></details>
+ <aside class="quote-fixed-summary" aria-label="見積もり合計">
+ <div class="quote-fixed-inner"><section id="quoteDetails" class="quote-details" hidden aria-label="選択した項目の明細"><h3>お見積もり明細</h3><div id="quoteDetailRows"></div></section>
+ <div class="quote-bottom-row"><div class="quote-total-block"><span>合計（<span id="quoteSelectedCount">0</span>項目）</span><strong id="quoteTotal" aria-live="polite">0 円</strong></div>
+ <div class="quote-actions"><button id="quoteToggleDetails" type="button" aria-expanded="false" aria-controls="quoteDetails">明細</button><button id="quoteReset" type="button">クリア</button><button id="quoteCopy" class="primary" type="button" disabled>コピー</button></div></div>
+ <p id="quoteWarning" role="status" class="muted"></p><p id="quoteStatus" class="muted" role="status"></p><label id="quoteCopyFallback" hidden>コピー用見積もり<textarea id="quoteCopyText" readonly rows="4"></textarea></label></div>
+ </aside></section>
  <!-- #admin は表示切替のみ。認証ではない。有効なトークンと書込権限なしにGitHubへの保存はできない。 -->
 <section id="admin" hidden><h2>レシピ管理画面</h2><a href="./">← 計算機に戻る</a><section class="admin-savebar panel" aria-label="レシピ保存操作">
   <div class="savebar-title"><h3>管理メニュー</h3><span id="draftState" class="muted" role="status">読み込み中</span></div>
