@@ -831,7 +831,8 @@
     {
       "name": "Level3",
       "price": 10000000,
-      "category": "トランスミッション"
+      "category": "トランスミッション",
+      "highlight": true
     }
   ]
 }
