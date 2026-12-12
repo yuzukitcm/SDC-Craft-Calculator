@@ -261,6 +261,7 @@
         {
           "name": "V12エンジン",
           "description": "",
+          "highlight": true,
           "materials": [
             {
               "name": "鉄",
