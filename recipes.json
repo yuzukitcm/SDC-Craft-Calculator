@@ -741,7 +741,8 @@
     "エンジン",
     "ブレーキ",
     "トランスミッション",
-    "車両アーマー"
+    "車両アーマー",
+    "サスペンション"
   ],
   "quoteCatalog": [
     {
@@ -860,6 +861,31 @@
       "price": 13000000,
       "category": "車両アーマー",
       "highlight": true
+    },
+    {
+      "name": "Level1",
+      "price": 1000000,
+      "category": "サスペンション"
+    },
+    {
+      "name": "Level2",
+      "price": 2000000,
+      "category": "サスペンション"
+    },
+    {
+      "name": "Level3",
+      "price": 3000000,
+      "category": "サスペンション"
+    },
+    {
+      "name": "Level4",
+      "price": 4000000,
+      "category": "サスペンション"
+    },
+    {
+      "name": "Level5",
+      "price": 5000000,
+      "category": "サスペンション"
     }
   ]
 }
