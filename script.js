@@ -990,9 +990,14 @@ function quoteCalculation(rows){
  return {total,invalid,lines};
 }
 let quoteRows=[];
+// 計算機全体の切替。クラフトと見積の入力状態は独立して保持する。
 function showPublicTab(tab){
- const quote=tab==='quote';$('viewer').hidden=quote;$('quoteViewer').hidden=!quote;
+ const quote=tab==='quote';
+ $('viewer').hidden=quote||!data;$('quoteViewer').hidden=!quote;
+ $('load').hidden=quote||Boolean(data);
  $('tabCraft').setAttribute('aria-pressed',String(!quote));$('tabQuote').setAttribute('aria-pressed',String(quote));
+ $('calculatorTitle').textContent=quote?'見積計算機':'クラフト素材計算機';
+ document.title=quote?'SDC | 見積計算機':'SDC | クラフト素材計算機';
  if(quote){renderQuoteCatalog();updateQuote();}
 }
 function renderQuoteCatalog(){
@@ -1082,5 +1087,5 @@ function admin(){
  initOCR();editor();
  if($('token').value.trim())latest(true);
 }
-async function init(){const isAdmin=location.hash==='#admin';try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else if(data){$('publicTabs').hidden=false;$('viewer').hidden=false;initQuote();initViewerControls();initExtra();$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}}
+async function init(){const isAdmin=location.hash==='#admin';try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else{$('publicTabs').hidden=false;initQuote();if(data){$('viewer').hidden=false;initViewerControls();initExtra();$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}showPublicTab('craft');}}
 window.addEventListener('hashchange',()=>location.reload());init();
