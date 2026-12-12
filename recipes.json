@@ -739,7 +739,8 @@
     "ニトロ",
     "フルカスタム",
     "エンジン",
-    "ブレーキ"
+    "ブレーキ",
+    "トランスミッション"
   ],
   "quoteCatalog": [
     {
@@ -816,6 +817,21 @@
       "price": 25000000,
       "category": "ブレーキ",
       "highlight": true
+    },
+    {
+      "name": "Level1",
+      "price": 5000000,
+      "category": "トランスミッション"
+    },
+    {
+      "name": "Level2",
+      "price": 7000000,
+      "category": "トランスミッション"
+    },
+    {
+      "name": "Level3",
+      "price": 10000000,
+      "category": "トランスミッション"
     }
   ]
 }
