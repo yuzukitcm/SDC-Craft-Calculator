@@ -135,3 +135,25 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .recipe-editor.drop-before::before{top:-9px}
 .recipe-editor.drop-after::after{bottom:-9px}
 @media(max-width:600px){.part-order .drag-handle{font-size:12px}.part-order .order-button{min-width:42px;min-height:42px}.part-order-number{font-size:11px}}
+
+
+/* 必要素材の数量を最優先。補助情報は小さく、重量はゴールドで表示する。 */
+#viewer .summary{grid-template-rows:auto auto auto minmax(0,auto) auto auto auto auto;gap:9px}
+#viewer .summary .mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#viewer .summary .mini-stats .stat{font-size:11px;padding:5px 8px;gap:4px;flex-wrap:wrap}
+#viewer .summary .mini-stats strong{font-size:14px;color:var(--ice)}
+#viewer .summary .material{background:#0b1c2d;border:1px solid #345a7c;border-radius:8px;margin:0 0 6px;padding:10px 12px;gap:8px}
+#viewer .summary .material-name{color:#f4f9ff;font-size:clamp(16px,1.4vw,19px);font-weight:800;min-width:0}
+#viewer .summary .material strong{color:#a4e1ff;font-size:clamp(23px,2vw,30px);font-weight:900;line-height:1.15;text-align:right;overflow-wrap:anywhere;max-width:54%}
+#viewer .summary .weight-total{gap:8px;padding:9px 10px;align-items:center;flex-wrap:wrap}
+#viewer .summary .weight-total>span{font-size:14px;font-weight:700}
+#viewer .summary .weight-total strong{font-size:clamp(18px,1.7vw,25px);margin-left:auto;text-align:right;max-width:100%;overflow-wrap:anywhere}
+#weightNote{display:block;color:var(--muted);font-size:10px;font-weight:400;line-height:1.4}
+#viewer #totals{padding-right:2px}
+.weight-settings{margin:14px 0;display:grid;gap:10px}
+#weightEditor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:8px}
+.weight-editor-row{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center;background:#0b1928;border:1px solid var(--edge);border-radius:7px;padding:8px}
+.weight-editor-row input{margin:0;text-align:right}
+.weight-editor-name{font-weight:750;color:var(--text)}
+@media(min-width:801px) and (min-height:500px) and (max-height:780px){#viewer .summary{gap:5px}#viewer .summary .material{padding:6px 9px;margin-bottom:4px}#viewer .summary .mini-stats .stat{padding:3px 6px}#viewer .summary .weight-total{padding:6px 8px}#viewer .summary .material strong{font-size:23px}}
+@media(min-width:801px) and (min-height:500px) and (max-height:580px){#viewer .summary{grid-template-rows:auto auto minmax(0,auto) auto auto auto auto}}

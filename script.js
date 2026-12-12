@@ -12,10 +12,30 @@ function status(text,type=''){notice('status',text,type);}
 function storageGet(k){try{return localStorage.getItem(PREFIX+k)||'';}catch{return '';}}
 function storageSet(k,v){try{if(v)localStorage.setItem(PREFIX+k,v);else localStorage.removeItem(PREFIX+k);return true;}catch{status('ブラウザに設定を保存できませんでした。','error');return false;}}
 // レシピの入力検証。素材数は正の整数、名前は空欄不可。
+// 重量はkgで最大3桁の小数（1g単位）。未設定と0kgを区別する。
+function weightGrams(value){
+ if(value===null||value===undefined||String(value).trim()==='')return null;
+ if(!['string','number'].includes(typeof value)||!/^\d+(?:\.\d{1,3})?$/.test(String(value).trim()))throw Error('重量は0以上、小数第3位までの数値（kg）にしてください。');
+ const [whole,fraction='']=String(value).trim().split('.');
+ const g=BigInt(whole)*1000n+BigInt(fraction.padEnd(3,'0'));
+ if(g>999999000n)throw Error('素材1個の重量は999999kg以下にしてください。');
+ return g;
+}
+function formatKg(g){
+ const whole=g/1000n,fraction=String(g%1000n).padStart(3,'0').replace(/0+$/,'');
+ return fmt(whole)+(fraction?'.'+fraction:'')+' kg';
+}
+function materialNames(d){return [...new Set((d?.categories||[]).flatMap(c=>c.recipes.flatMap(r=>r.materials.map(m=>String(m.name||'').trim()).filter(Boolean))))].sort((a,b)=>a.localeCompare(b,'ja'));}
 function validate(source){
  const name=(v,label)=>{if(typeof v!=='string'||!v.trim())throw Error(label+'を入力してください。');return v.trim();};
  if(!Array.isArray(source?.categories))throw Error('カテゴリデータが不正です。');
- return {categories:source.categories.map((c,i)=>{const cn=name(c?.name,'カテゴリ'+(i+1)+'の名前');if(!Array.isArray(c.recipes))throw Error(cn+'のパーツ一覧が不正です。');return {name:cn,recipes:c.recipes.map((r,j)=>{const rn=name(r?.name,'パーツ'+(j+1)+'の名前');if(!Array.isArray(r.materials)||!r.materials.length)throw Error(rn+'に素材を追加してください。');return {name:rn,description:String(r.description??'').trim(),materials:r.materials.map(m=>{const mn=name(m?.name,rn+'の素材名'), a=Number(m.amount);if(!['string','number'].includes(typeof m.amount)||String(m.amount).trim()===''||!Number.isSafeInteger(a)||a<1||a>MAX)throw Error(rn+' / '+mn+'の必要数は1〜'+MAX+'の整数にしてください。');return {name:mn,amount:a};})};})};})};
+ const result={categories:source.categories.map((c,i)=>{const cn=name(c?.name,'カテゴリ'+(i+1)+'の名前');if(!Array.isArray(c.recipes))throw Error(cn+'のパーツ一覧が不正です。');return {name:cn,recipes:c.recipes.map((r,j)=>{const rn=name(r?.name,'パーツ'+(j+1)+'の名前');if(!Array.isArray(r.materials)||!r.materials.length)throw Error(rn+'に素材を追加してください。');return {name:rn,description:String(r.description??'').trim(),materials:r.materials.map(m=>{const mn=name(m?.name,rn+'の素材名'), a=Number(m.amount);if(!['string','number'].includes(typeof m.amount)||String(m.amount).trim()===''||!Number.isSafeInteger(a)||a<1||a>MAX)throw Error(rn+' / '+mn+'の必要数は1〜'+MAX+'の整数にしてください。');return {name:mn,amount:a};})};})};})};
+ const weights=Object.create(null);
+ const original=source.materialWeights;
+ if(original!==undefined&&(!original||typeof original!=='object'||Array.isArray(original)))throw Error('素材重量の設定形式が不正です。');
+ for(const n of Object.keys(original||{}).sort((a,b)=>a.localeCompare(b,'ja'))){const g=weightGrams(original[n]);if(g!==null)weights[n]=Number(g)/1000;}
+ if(Object.keys(weights).length)result.materialWeights=weights;
+ return result;
 }
 const snapshot=d=>JSON.stringify(d);
 const quantity=v=>{const n=Number(v);return Number.isFinite(n)?Math.min(MAX,Math.max(0,Math.floor(n))):0;};
@@ -69,11 +89,27 @@ async function refreshViewer(){
  finally{button.disabled=false;}
 }
 // 閲覧画面：各パーツの個数から素材を合算する。BigIntで整数精度を保持。
-function compute(entries){const map=new Map();let count=0n,total=0n;for(const {recipe,q} of entries){if(!q)continue;count+=BigInt(q);for(const m of recipe.materials){const amount=BigInt(m.amount)*BigInt(q);map.set(m.name,(map.get(m.name)||0n)+amount);total+=amount;}}return {map,count,total};}
+function compute(entries,weights={}){
+ const map=new Map();let count=0n,grams=0n;const missing=[];
+ for(const {recipe,q} of entries){if(!q)continue;count+=BigInt(q);for(const m of recipe.materials){const amount=BigInt(m.amount)*BigInt(q);map.set(m.name,(map.get(m.name)||0n)+amount);}}
+ for(const [name,amount] of map){const g=Object.hasOwn(weights,name)?weightGrams(weights[name]):null;if(g===null)missing.push(name);else grams+=g*amount;}
+ return {map,count,grams,missing};
+}
 function sorted(map){return [...map].sort((a,b)=>a[0].localeCompare(b[0],'ja'));}
-function recalc(){const r=compute(inputs);totals=r.map;$('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);$('total').textContent=fmt(r.total);const list=$('totals');list.replaceChildren();if(!totals.size)list.append(el('p','empty','作成するパーツを選択してください。'));for(const [n,a] of sorted(totals)){const row=el('div','material');row.append(el('span','',n),el('strong','',fmt(a)));list.append(row);}$('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';}
+function recalc(){
+ const r=compute(inputs,data?.materialWeights);totals=r.map;
+ $('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);
+ $('total').textContent=r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ 未設定':'未設定'):formatKg(r.grams);
+ $('weightNote').textContent=r.missing.length?'重量未設定：'+r.missing.join('、'):'素材をすべて持つための重量';
+ const list=$('totals');list.replaceChildren();
+ if(!totals.size)list.append(el('p','empty','作成するパーツを選択してください。'));
+ for(const [n,a] of sorted(totals)){
+  const row=el('div','material');const amount=el('strong','',fmt(a));row.append(el('span','material-name',n),amount);list.append(row);
+ }
+ $('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';
+}
 function viewer(saved=new Map()){const root=$('recipes');root.replaceChildren();inputs=[];if(!data.categories.length)root.append(el('p','empty','公開レシピはありません。'));for(const c of data.categories){const section=el('section','category'), grid=el('div','cards');section.append(el('h3','',c.name),grid);if(!c.recipes.length)grid.append(el('p','empty','パーツが登録されていません。'));for(const recipe of c.recipes){const card=el('article','card');card.append(el('h4','',recipe.name));if(recipe.description)card.append(el('p','muted',recipe.description));const tags=el('div','tags');for(const m of recipe.materials)tags.append(el('span','tag',m.name+' × '+fmt(m.amount)));const control=el('div','quantity'), input=el('input');Object.assign(input,{type:'number',min:'0',max:String(MAX),step:'1',inputMode:'numeric',value:'0'});input.setAttribute('aria-label',recipe.name+'の作成個数');const entry={recipe,category:c.name,q:0,input};function update(v,sync=true){entry.q=quantity(v);if(sync)input.value=String(entry.q);card.classList.toggle('selected',entry.q>0);minus.disabled=entry.q===0;plus.disabled=entry.q===MAX;recalc();}const minus=btn('−','',()=>update(entry.q-1)),plus=btn('+','primary',()=>update(entry.q+1));minus.setAttribute('aria-label',recipe.name+'を1個減らす');plus.setAttribute('aria-label',recipe.name+'を1個増やす');minus.disabled=true;entry.update=update;inputs.push(entry);input.oninput=()=>update(input.value,false);input.onchange=()=>update(input.value);control.append(minus,input,plus);card.append(tags,control);grid.append(card);const initial=saved.get(entryKey(c.name,recipe))||0;if(initial>0){entry.q=initial;input.value=String(initial);card.classList.add('selected');minus.disabled=false;plus.disabled=initial===MAX;}}root.append(section);}recalc();}
-async function copy(){const text=['【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';}catch{prompt('以下をコピーしてください。',text);}}
+async function copy(){const r=compute(inputs,data?.materialWeights);const text=['【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';}catch{prompt('以下をコピーしてください。',text);}}
 // 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
 const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
 const currentTarget=()=>($('owner').value.trim()+'/'+$('repo').value.trim()).toLowerCase();
@@ -179,10 +215,32 @@ function partOrderControls(card,ci,ri,r,c){
  });
  return row;
 }
+function renderWeights(){
+ const root=$('weightEditor');root.replaceChildren();
+ if(!data)return;
+ const names=materialNames(data);
+ if(!names.length){root.append(el('p','muted','レシピに素材を追加するとここに表示されます。'));return;}
+ for(const name of names){
+  const row=el('label','weight-editor-row');
+  const title=el('span','weight-editor-name',name);
+  const input=el('input');input.type='number';input.min='0';input.max='999999';input.step='0.001';input.inputMode='decimal';input.placeholder='未設定';input.disabled=busy;
+  const weights=data.materialWeights;
+  input.value=weights&&Object.hasOwn(weights,name)?weights[name]:'';
+  input.setAttribute('aria-label',name+'の1個あたり重量（kg）');
+  input.oninput=()=>{
+   if(!data.materialWeights)data.materialWeights=Object.create(null);
+   // JSONから復元した辞書も安全に更新する。
+   if(input.value==='')delete data.materialWeights[name];else Object.defineProperty(data.materialWeights,name,{value:input.value,writable:true,enumerable:true,configurable:true});
+   if(!Object.keys(data.materialWeights).length)delete data.materialWeights;
+   edited();
+  };
+  row.append(title,input,el('span','muted','kg'));root.append(row);
+ }
+}
 function editor(){
  const root=$('editor');clearPartDrag();root.replaceChildren();
  for(const id of ['addCategory','publish','export'])$(id).disabled=!data||busy;
- $('checkPages').disabled=!baseline||busy;draftState();if(!data)return;
+ $('checkPages').disabled=!baseline||busy;draftState();renderWeights();if(!data)return;
  for(const [ci,c] of data.categories.entries()){
   const box=el('section','category-editor');box.id='category-'+ci;
   box.append(field('カテゴリ名',c.name,v=>c.name=v));
@@ -196,7 +254,7 @@ function editor(){
    rb.append(partOrderControls(rb,ci,ri,r,c));
    rb.append(field('パーツ名',r.name,v=>r.name=v),field('説明（任意）',r.description,v=>r.description=v));
    for(const [mi,m] of r.materials.entries()){
-    const row=el('div','material-editor');row.append(field('素材名',m.name,v=>m.name=v),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1)));rb.append(row);
+    const row=el('div','material-editor');row.append(field('素材名',m.name,v=>{m.name=v;renderWeights();}),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1)));rb.append(row);
    }
    const b=el('div','toolbar');
    b.append(add('＋ 素材追加',()=>r.materials.push({name:'',amount:1}),'#recipe-'+ci+'-'+ri+' .material-editor:last-of-type'),add('パーツを複製',()=>{const clone=JSON.parse(JSON.stringify(r));clone.name=r.name+'（コピー）';c.recipes.splice(ri+1,0,clone);},'#recipe-'+ci+'-'+(ri+1)),del('パーツ削除',()=>c.recipes.splice(ri,1)));
