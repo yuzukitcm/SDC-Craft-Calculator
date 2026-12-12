@@ -215,6 +215,45 @@
           ]
         }
       ]
+    },
+    {
+      "name": "電気自動車",
+      "recipes": [
+        {
+          "name": "EVモーター",
+          "description": "EVモーターを修理",
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "name": "EVバッテリー",
+          "description": "EVバッテリーを修理",
+          "materials": [
+            {
+              "name": "銅",
+              "amount": 2
+            },
+            {
+              "name": "プラスチック",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "name": "EV冷却液",
+          "description": "EV冷却液を修理",
+          "materials": [
+            {
+              "name": "プラスチック",
+              "amount": 5
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
