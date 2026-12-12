@@ -171,7 +171,22 @@ function updateViewerFilters(scroll=false){
  $('categoryFilterNote').hidden=!inputs.some(e=>e.q>0&&e.card.hidden);
  if(scroll)root.scrollTop=0;
 }
+// 小さなウィンドウでは同じDOMをタブで切り替える。個数・検索・カテゴリ・集計は保持。
+const compactViewerQuery='(max-width:950px), (max-height:560px)';
+function setCompactViewerPane(pane,focus=false){
+ const summary=pane==='summary';
+ $('viewer').classList.toggle('compact-summary-active',summary);
+ $('compactParts').setAttribute('aria-pressed',String(!summary));
+ $('compactSummary').setAttribute('aria-pressed',String(summary));
+ if(focus&&window.matchMedia(compactViewerQuery).matches){
+  $('compactViewerNav').scrollIntoView({block:'start'});
+  if(summary)$('materialSummary').focus({preventScroll:true});
+  else $('compactParts').focus({preventScroll:true});
+ }
+}
 function initViewerControls(){
+ $('compactParts').onclick=()=>setCompactViewerPane('parts',true);
+ $('compactSummary').onclick=()=>setCompactViewerPane('summary',true);
  const search=$('partSearch');search.oninput=()=>{viewerFilters[activeMode].query=search.value;updateViewerFilters(true);};
  $('clearPartSearch').onclick=()=>{search.value='';viewerFilters[activeMode].query='';updateViewerFilters(true);search.focus();};
  $('selectedOnly').onclick=()=>{
@@ -179,12 +194,12 @@ function initViewerControls(){
   if(f.selected){f.query='';search.value='';applyCategoryFilter(null,false);}
   updateViewerFilters(true);
  };
- $('jumpToSummary').onclick=()=>{$('materialSummary').scrollIntoView({block:'start'});$('materialSummary').focus({preventScroll:true});};
- $('backToParts').onclick=()=>{$('craft-heading').scrollIntoView({block:'start'});search.focus({preventScroll:true});};
+ $('jumpToSummary').onclick=()=>{if(window.matchMedia(compactViewerQuery).matches)setCompactViewerPane('summary',true);else{$('materialSummary').scrollIntoView({block:'start'});$('materialSummary').focus({preventScroll:true});}};
+ $('backToParts').onclick=()=>{if(window.matchMedia(compactViewerQuery).matches)setCompactViewerPane('parts',true);else{$('craft-heading').scrollIntoView({block:'start'});search.focus({preventScroll:true});}};
 }
 function recalc(){
  const r=compute(inputs,data?.materialWeights);totals=r.map;
- $('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);
+ $('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);$('compactMaterialCount').textContent=fmt(totals.size);
  $('total').textContent=r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ 未設定':'未設定'):formatKg(r.grams);
  $('weightNote').textContent=r.missing.length?'重量未設定：'+r.missing.join('、'):'素材をすべて持つための重量';
  const list=$('totals');list.replaceChildren();

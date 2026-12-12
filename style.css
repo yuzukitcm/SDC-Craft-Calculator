@@ -392,3 +392,60 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
  #viewer .viewer-search{flex-basis:100%}
  #viewer #recipes .card{padding:12px}
 }
+
+
+/* 最大化不要：通常幅では2カラム、小窓では同じ計算機をタブ切替。 */
+#viewer .compact-viewer-nav{display:none}
+@media(min-width:951px){
+ #viewer .layout{grid-template-columns:minmax(0,1fr) minmax(280px,30%);gap:12px}
+ #viewer #recipes .cards{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}
+}
+@media(min-width:951px) and (min-height:681px) and (max-width:1250px){
+ body:has(#viewer:not([hidden])) .hero-inner{height:110px}
+ body:has(#viewer:not([hidden])) .hero-kicker,body:has(#viewer:not([hidden])) .hero-description{display:none}
+ body:has(#viewer:not([hidden])) .hero-copy h1{font-size:23px}
+ body:has(#viewer:not([hidden])) .wordmark-text{font-size:42px}
+}
+@media(max-width:950px),(max-height:560px){
+ body:has(#viewer:not([hidden])){display:block;height:auto;min-height:100dvh;overflow:auto;padding-bottom:0}
+ body:has(#viewer:not([hidden])) main{display:block;width:100%;overflow:visible;padding:10px 10px 16px}
+ body:has(#viewer:not([hidden])) .sdc-hero{padding:0 10px}
+ body:has(#viewer:not([hidden])) .hero-inner{height:auto;min-height:92px;grid-template-columns:minmax(0,1fr) minmax(90px,32%);align-items:stretch}
+ body:has(#viewer:not([hidden])) .hero-copy{padding:7px 3px}
+ body:has(#viewer:not([hidden])) .hero-art{min-height:92px;background-size:cover,cover}
+ body:has(#viewer:not([hidden])) .wordmark-text{font-size:36px;letter-spacing:-3px}
+ body:has(#viewer:not([hidden])) .wing{width:24px;height:20px}
+ body:has(#viewer:not([hidden])) .wordmark-sub{font-size:8px;margin-top:3px;letter-spacing:1px}
+ body:has(#viewer:not([hidden])) .hero-kicker,body:has(#viewer:not([hidden])) .hero-description{display:none}
+ body:has(#viewer:not([hidden])) .hero-copy h1{font-size:20px;margin:5px 0 0}
+ #viewer{display:block;min-width:0}
+ #viewer .compact-viewer-nav{position:sticky;top:0;z-index:15;display:grid;grid-template-columns:1fr 1fr;gap:7px;background:#0b2034;padding:7px;border:1px solid #345a7c;border-radius:9px;margin-bottom:10px;box-shadow:0 4px 12px #0004}
+ #viewer .compact-viewer-nav button{min-height:44px;font-size:16px;padding:5px 8px}
+ #viewer .compact-viewer-nav button[aria-pressed=true]{background:#1b5481;border-color:#72c4ff;box-shadow:inset 0 -3px #72c4ff}
+ #viewer #compactMaterialCount{display:inline-block;margin-left:3px;color:#c5eaff;font-size:13px}
+ #viewer .layout{display:block}
+ #viewer .craft-list{height:auto;overflow:visible}
+ #viewer #recipes{max-height:none;min-height:0;overflow:visible;scrollbar-gutter:auto;padding:0 0 8px}
+ #viewer #recipes .cards{grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr))}
+ #viewer .summary{display:none;position:static;max-height:none;padding:13px;scroll-margin-top:72px}
+ #viewer.compact-summary-active .craft-list{display:none}
+ #viewer.compact-summary-active .summary{display:flex}
+ #viewer #totals{max-height:none;overflow:visible}
+ #viewer .summary .material-name{font-size:18px}
+ #viewer .summary .material strong{font-size:28px}
+ #viewer .summary .weight-total strong{font-size:24px}
+ #viewer .mobile-summary-back{display:block}
+ #viewer .mobile-summary-bar:not([hidden]){display:flex;position:fixed;z-index:12;bottom:0;left:0;right:0;align-items:center;justify-content:space-between;gap:8px;background:#0b2034;border-top:1px solid #528fc5;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0005}
+ #viewer .mobile-summary-bar>div{min-width:0;display:grid;line-height:1.4}
+ #viewer .mobile-summary-bar span{font-size:12px;color:#ffdd91}
+ #viewer .mobile-summary-bar button{flex:none;min-height:44px;font-size:14px;padding:6px 10px}
+ #viewer.compact-summary-active .mobile-summary-bar{display:none!important}
+ body:has(#viewer:not(.compact-summary-active) #mobileSummaryBar:not([hidden])){padding-bottom:90px}
+ #viewer .category-nav .category-tab{min-height:38px;font-size:14px}
+}
+@media(max-width:360px){
+ #viewer .compact-viewer-nav button{font-size:14px}
+ #viewer .mobile-summary-bar:not([hidden]){flex-wrap:wrap}
+ #viewer .mobile-summary-bar button{flex:1 0 100%}
+ body:has(#viewer:not(.compact-summary-active) #mobileSummaryBar:not([hidden])){padding-bottom:125px}
+}
