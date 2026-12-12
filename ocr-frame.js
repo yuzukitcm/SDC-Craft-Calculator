@@ -1,21 +1,99 @@
 'use strict';
 let started=false;
+const normalize=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+function canvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
+function section(source,x,y,w,h,variant='soft',pad=12){
+ x=Math.max(0,Math.round(x));y=Math.max(0,Math.round(y));w=Math.max(1,Math.min(source.width-x,Math.round(w)));h=Math.max(1,Math.min(source.height-y,Math.round(h)));
+ const c=canvas(w+pad*2,h+pad*2),ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(source,x,y,w,h,pad,pad,w,h);
+ const p=ctx.getImageData(pad,pad,w,h),d=p.data;
+ for(let i=0;i<d.length;i+=4){
+  const peak=Math.max(d[i],d[i+1],d[i+2]);let v;
+  if(variant==='soft')v=255-Math.min(255,Math.max(0,(peak-29)*255/88));
+  else if(variant==='hard')v=peak>65?0:255;
+  else v=255-Math.min(255,Math.max(0,(peak-48)*255/115));
+  d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;
+ }
+ ctx.putImageData(p,pad,pad);return c;
+}
+// 数字側の行を明るい画素の横方向投影で検出する。罫線・背景・空白は除外。
+function numericBands(source){
+ const w=source.width,h=source.height,x=Math.floor(w*.77),right=Math.ceil(w*.95),cw=right-x;
+ const d=source.getContext('2d',{willReadFrequently:true}).getImageData(x,0,cw,h).data;
+ const spans=[];let start=-1,last=-1;
+ const min=Math.max(2,Math.round(cw*.018)),max=Math.round(cw*.76),gap=Math.max(2,Math.round(w*.003));
+ for(let y=0;y<h;y++){
+  let count=0;
+  for(let i=0;i<cw;i++){const k=(y*cw+i)*4;if(Math.max(d[k],d[k+1],d[k+2])>65)count++;}
+  if(count>=min&&count<max){if(start<0||y-last>gap){if(start>=0)spans.push([start,last]);start=y;}last=y;}
+ }
+ if(start>=0)spans.push([start,last]);
+ return spans.filter(([a,b])=>b-a+1>=Math.max(3,w*.008)&&b-a+1<=Math.max(12,w*.075)).slice(0,30);
+}
+function numberPair(text){
+ const cleaned=String(text||'').normalize('NFKC').replace(/\s+/g,'').replace(/,/g,'');
+ const m=cleaned.match(/^(\d{1,6})\/(\d{1,6})$/);
+ return m&&Number(m[2])>0?{owned:Number(m[1]),amount:Number(m[2]),text:cleaned}:null;
+}
+function choosePair(a,b){
+ if(a&&b&&a.amount!==b.amount)return {amount:null,note:'必要数の読み取りが一致しません。画像で確認してください。'};
+ if(a||b)return {amount:(a||b).amount,note:(!a||!b)?'必要数は1方式のみで認識。画像と照合してください。':''};
+ return {amount:null,note:'必要数を読み取れませんでした。'};
+}
+function editDistance(a,b){let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=0;i<a.length;i++){const n=[i+1];for(let j=0;j<b.length;j++)n.push(Math.min(n[j]+1,row[j+1]+1,row[j]+(a[i]===b[j]?0:1)));row=n;}return row[b.length];}
+function nameResult(results,known){
+ const exact=new Map(known.map(n=>[normalize(n),n]));
+ const names=results.map(r=>({text:String(r.text||'').normalize('NFKC').replace(/\r?\n/g,' ').trim().replace(/^[・●○▪■\s-]+/,'').trim(),confidence:Number(r.confidence)||0})).filter(r=>/[\p{L}]/u.test(r.text)&&!/所持|労働|素材不足|^素材$|^必要数$/.test(r.text));
+ const matches=[...new Set(names.map(n=>exact.get(normalize(n.text))).filter(Boolean))];
+ if(matches.length===1)return {name:matches[0],note:''};
+ if(matches.length>1)return {name:'',note:'素材名の候補が一致しません：'+matches.join(' / ')};
+ names.sort((a,b)=>b.confidence-a.confidence);
+ if(!names.length)return {name:'',note:'素材名を確認してください。'};
+ const raw=names[0].text,key=normalize(raw);
+ const guesses=known.map(n=>({name:n,d:editDistance(key,normalize(n))})).sort((a,b)=>a.d-b.d);
+ const suggestion=key.length>=3&&guesses[0]?.d<=1&&guesses[0]?.d!==guesses[1]?.d?'。近い登録素材：'+guesses[0].name:'';
+ return {name:raw,note:'未照合の素材名（画像で確認）'+suggestion};
+}
 window.addEventListener('message',async e=>{
  if(started||e.source!==parent||e.data?.kind!=='sdc-ocr-start')return;
- started=true;const {job,bytes,type}=e.data;
+ started=true;const {job,bytes,type,mode}=e.data;
+ const known=Array.isArray(e.data.known)?e.data.known.filter(n=>typeof n==='string').slice(0,2000):[];
  const send=(kind,extra={})=>parent.postMessage({kind,job,...extra},e.origin);
- let worker;
+ let worker,image;let stage='OCRエンジンを読み込んでいます…',structured=false;
  try{
   if(!globalThis.Tesseract)throw Error('OCR library unavailable');
-  worker=await Tesseract.createWorker(['jpn','eng'],1,{
-   workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
-   corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',
-   cacheMethod:'none',
-   logger:m=>send('sdc-ocr-progress',{progress:m.progress}),
-   errorHandler:()=>send('sdc-ocr-error')
-  });
-  await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
-  const result=await worker.recognize(new Blob([bytes],{type}));
-  send('sdc-ocr-result',{text:result.data.text||''});
- }catch{send('sdc-ocr-error');}finally{if(worker)await worker.terminate();}
+  worker=await Tesseract.createWorker(['jpn','eng'],1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',cacheMethod:'none',logger:m=>{if(!structured)send('sdc-ocr-progress',{stage,progress:m.progress});}});
+  const read=async(c,psm,whitelist='')=>{await worker.setParameters({tessedit_pageseg_mode:String(psm),tessedit_char_whitelist:whitelist,preserve_interword_spaces:'1',user_defined_dpi:'300'});return (await worker.recognize(c)).data;};
+  const file=new Blob([bytes],{type});
+  if(mode!=='game'){stage='画像全体を読み取り中…';const result=await read(file,6);send('sdc-ocr-result',{text:result.text||''});return;}
+  image=await createImageBitmap(file);const src=canvas(image.width,image.height),ctx=src.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+  const w=src.width,h=src.height,bands=numericBands(src),rows=[],raw=[];
+  structured=true;
+  for(const [i,[a,b]] of bands.entries()){
+   send('sdc-ocr-progress',{stage:'素材行 '+(i+1)+' / '+bands.length+' を照合中…',progress:i/Math.max(1,bands.length)});
+   const height=b-a+1,padding=Math.max(4,Math.round(height*.26)),y=Math.max(0,a-padding),rh=Math.min(h-y,height+padding*2);
+   const n1=await read(section(src,w*.74,y,w*.22,rh,'soft'),7,'0123456789/,');
+   const n2=await read(section(src,w*.74,y,w*.22,rh,'hard'),7,'0123456789/,');
+   const p1=numberPair(n1.text),p2=numberPair(n2.text);
+   // 見出し・罫線は数字の比がない場合に候補にしない。片方で比を認識した行は確認対象。
+   if(!p1&&!p2)continue;
+   const count=choosePair(p1,p2);
+   const leftY=Math.max(0,a-Math.round(height*.5)),leftH=Math.min(h-leftY,height+Math.round(height*1.0));
+   const name1=await read(section(src,w*.12,leftY,w*.59,leftH,'soft'),7);
+   const name2=await read(section(src,w*.12,leftY,w*.59,leftH,'contrast'),7);
+   const n=nameResult([name1,name2],known);
+   raw.push((n.name||'（素材名不明）')+' '+(p1?.text||p2?.text||'?'));
+   rows.push({name:n.name,amount:count.amount,note:[n.note,count.note].filter(Boolean).join(' / ')});
+  }
+  // 全欄OCRも行い、数字行検出で取りこぼした可能性を利用者に通知する。
+  structured=false;stage='素材欄全体と照合中…';
+  const full=await read(section(src,0,0,w,h,'soft'),6);
+  if(rows.length){
+   const fullCount=(String(full.text||'').normalize('NFKC').match(/\d+\s*\/\s*\d+/g)||[]).length;
+   send('sdc-ocr-result',{rows,text:raw.join('\n')+'\n\n--- 素材欄全体の認識 ---\n'+String(full.text||''),warning:fullCount>rows.length?'全欄OCRに追加の数値が見つかりました。素材の取りこぼしがないか画像と照合してください。':'素材行ごとに認識しました。すべての素材と個数を確認してください。'});
+  }else{
+   const fallback=await read(section(src,0,0,w,h,'contrast'),11);
+   const score=t=>(String(t||'').normalize('NFKC').match(/\d+\s*\/\s*\d+/g)||[]).length;
+   send('sdc-ocr-result',{text:score(fallback.text)>score(full.text)?fallback.text:full.text});
+  }
+ }catch(err){send('sdc-ocr-error');}finally{if(image)image.close();if(worker)await worker.terminate();}
 });

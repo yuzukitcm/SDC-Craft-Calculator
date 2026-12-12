@@ -725,10 +725,10 @@ function renderOCRRows(){
  if(!ocrRows.length){root.append(el('p','muted','素材候補はまだありません。'));return;}
  for(const [i,row] of ocrRows.entries()){
   const line=el('div','ocr-row'),name=el('input'),amount=el('input');
-  name.value=row.name;name.setAttribute('aria-label','素材候補'+(i+1)+'の名前');name.setAttribute('list','ocrKnownNames');
-  amount.type='number';amount.min='1';amount.max=String(MAX);amount.step='1';amount.value=row.amount;amount.setAttribute('aria-label','素材候補'+(i+1)+'の必要数');
+  name.value=row.name;name.placeholder='素材名を確認';name.setAttribute('aria-label','素材候補'+(i+1)+'の名前');name.setAttribute('list','ocrKnownNames');
+  amount.type='number';amount.min='1';amount.max=String(MAX);amount.step='1';amount.value=row.amount;amount.placeholder='要確認';amount.setAttribute('aria-label','素材候補'+(i+1)+'の必要数');
   name.oninput=()=>{row.name=name.value;updateOCRNewSummary();};amount.oninput=()=>row.amount=amount.value;
-  line.append(name,amount,btn('削除','danger',()=>{ocrRows.splice(i,1);renderOCRRows();}));root.append(line);
+  line.append(name,amount,btn('削除','danger',()=>{ocrRows.splice(i,1);renderOCRRows();}));if(row.note)line.append(el('small','ocr-row-note',row.note));root.append(line);
  }
  const options=el('datalist');options.id='ocrKnownNames';for(const n of materialNames(data)){const op=el('option');op.value=n;options.append(op);}root.append(options);
 }
@@ -743,9 +743,9 @@ async function scanOCR(){
  try{
   const prepared=await prepareOCRImage(file);const bytes=await prepared.arrayBuffer();if(job!==ocrJob)return;
   const frame=el('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.title='画像文字認識';ocrFrame=frame;
-  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,type:prepared.type},'*',[bytes]);};
-  frame.src='ocr-frame.html?v=2';document.body.append(frame);
-  ocrTimer=setTimeout(()=>{if(job===ocrJob){stopOCR();$('ocrStatus').textContent='読み取りがタイムアウトしました。画像を小さくするか、文字を手入力してください。';}},120000);
+  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data)},'*',[bytes]);};
+  frame.src='ocr-frame.html?v=3';document.body.append(frame);
+  ocrTimer=setTimeout(()=>{if(job===ocrJob){stopOCR();$('ocrStatus').textContent='読み取りがタイムアウトしました。画像を小さくするか、文字を手入力してください。';}},180000);
  }catch(e){if(job===ocrJob){stopOCR();$('ocrStatus').textContent='画像を読み込めませんでした。';}}
 }
 function applyOCR(){
@@ -781,14 +781,9 @@ async function prepareOCRImage(file){
   const box=ocrCrop||{x:0,y:0,w:1,h:1};
   const x=Math.floor(box.x*image.width),y=Math.floor(box.y*image.height);
   const w=Math.max(1,Math.min(image.width-x,Math.ceil(box.w*image.width))),h=Math.max(1,Math.min(image.height-y,Math.ceil(box.h*image.height)));
-  const scale=Math.min(4,Math.max(1,1600/w),3000/Math.max(w,h));
+  const scale=Math.min(5,Math.max(1,2100/w),3400/Math.max(w,h));
   const canvas=el('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingQuality='high';ctx.drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height);
-  if($('ocrMode').value==='game'){
-   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
-   for(let i=0;i<d.length;i+=4){const peak=Math.max(d[i],d[i+1],d[i+2]);const value=255-Math.min(255,Math.max(0,(peak-35)*255/105));d[i]=d[i+1]=d[i+2]=value;}
-   ctx.putImageData(pixels,0,0);
-  }
   return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('画像の変換に失敗')),'image/png'));
  }finally{image.close();}
 }
@@ -824,8 +819,15 @@ function initOCR(){
  drop.addEventListener('drop',e=>{e.preventDefault();acceptOCRImage(e.dataTransfer.files[0]);});
  window.addEventListener('message',e=>{
   if(!ocrFrame||e.source!==ocrFrame.contentWindow||e.origin!=='null'||!e.data||e.data.job!==ocrJob)return;
-  if(e.data.kind==='sdc-ocr-progress'){$('ocrStatus').textContent='読み取り中… '+Math.round(Math.min(1,Math.max(0,Number(e.data.progress)||0))*100)+'%';}
-  else if(e.data.kind==='sdc-ocr-result'){const text=String(e.data.text||'').slice(0,100000);stopOCR();$('ocrText').value=text;extractOCR();}
+  if(e.data.kind==='sdc-ocr-progress'){$('ocrStatus').textContent=String(e.data.stage||'読み取り中…').slice(0,100)+' '+Math.round(Math.min(1,Math.max(0,Number(e.data.progress)||0))*100)+'%';}
+  else if(e.data.kind==='sdc-ocr-result'){
+   const text=String(e.data.text||'').slice(0,100000);stopOCR();$('ocrText').value=text;
+   if(Array.isArray(e.data.rows)&&e.data.rows.length){
+    ocrRows=e.data.rows.slice(0,40).map(r=>({name:String(r.name||'').slice(0,150),amount:Number.isSafeInteger(r.amount)&&r.amount>0&&r.amount<=MAX?r.amount:'',note:String(r.note||'').slice(0,200)}));
+    $('ocrUnmatched').textContent=String(e.data.warning||'').slice(0,2000);
+    renderOCRRows();$('ocrStatus').textContent=ocrRows.length+'行を検出しました。空欄・要確認の項目を画像と照合してください。';
+   }else{extractOCR();$('ocrUnmatched').textContent='行分離で確実に読み取れなかったため、通常OCRの候補を表示しています。 '+$('ocrUnmatched').textContent;}
+  }
   else if(e.data.kind==='sdc-ocr-error'){stopOCR();$('ocrStatus').textContent='OCRの読み取りに失敗しました。通信状況を確認するか、文字を手入力してください。';}
  });
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=18"><script src="script.js?v=22" defer></script>
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=19"><script src="script.js?v=23" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -56,8 +56,8 @@
  <div id="ocrDrop" class="ocr-drop" tabindex="0" role="region" aria-label="画像を貼り付ける場所"><strong>ここに画像を貼り付け（Ctrl＋V）</strong><p class="muted">スクリーンショット・Discordの画像コピー・ドラッグ＆ドロップ</p><label class="ocr-file-label">画像ファイルを選択<input id="ocrFile" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif"></label></div>
  <div class="ocr-image-controls"><button id="ocrPaste" type="button">クリップボードから貼り付け</button><label>画像の種類<select id="ocrMode"><option value="game">FiveMの全画面スクリーンショット</option><option value="full">素材欄だけの画像・その他</option></select></label></div>
  <div id="ocrPreviewWrap" class="ocr-preview-wrap" hidden><img id="ocrPreview" alt="読み取り対象の画像。ドラッグで素材欄を選択できます。" draggable="false"><div id="ocrSelection" hidden></div></div>
- <p id="ocrCropNote" class="muted">全画面は中央の素材欄を自動選択します。画像上をドラッグして範囲を調整できます。</p><button id="ocrResetCrop" type="button">読み取り範囲を初期化</button>
- <div class="toolbar"><button id="ocrScan" type="button" class="primary" disabled>画像を読み取る</button><span id="ocrStatus" class="muted" role="status"></span></div>
+ <p id="ocrCropNote" class="muted">全画面は中央の素材欄を自動選択し、素材名と右側の所持数／必要数を別々に読み取ります。枠は素材欄全体（左右の文字を含む）に合わせてください。</p><button id="ocrResetCrop" type="button">読み取り範囲を初期化</button>
+ <div class="toolbar"><button id="ocrScan" type="button" class="primary" disabled>高精度で読み取る</button><span id="ocrStatus" class="muted" role="status"></span></div>
  <label>読み取った文字（修正可能）<textarea id="ocrText" rows="6" placeholder="素材名 × 個数 を1行ずつ入力すると手動でも取り込めます。"></textarea></label>
  <div class="toolbar"><button id="ocrParse" type="button">素材候補を抽出</button><button id="ocrAddRow" type="button">＋ 素材候補を追加</button></div>
  <p id="ocrUnmatched" class="muted"></p><div id="ocrRows"></div>

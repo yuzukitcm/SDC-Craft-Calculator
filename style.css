@@ -296,3 +296,6 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 /* OCRで新規登録される素材を適用前に明示。 */
 .ocr-new-summary{color:#a3f7da;background:#123731;border:1px solid #32685e;border-radius:7px;padding:8px 11px;font-size:13px}
 .ocr-new-summary:empty{display:none}
+
+.ocr-row-note{grid-column:1/-1;color:#ffcf7b;font-size:12px;line-height:1.45}
+.ocr-row input::placeholder{color:#ffcf7b}
