@@ -231,3 +231,9 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 #admin .highlight-setting-label{font-size:13px;font-weight:700;color:#e3c58b}
 #admin .recipe-editor.featured-editor{border-color:#d3ab56}
 #admin .featured-editor .highlight-setting{border-color:#b18a46;background:#332b21}
+
+
+/* 隠し計算機の合言葉は管理画面から変更可能。日本語IMEにも対応。 */
+.extra-settings{display:grid;gap:8px;margin:14px 0}
+.extra-settings input{max-width:420px}
+#viewer .extra-entry input{min-width:160px}
