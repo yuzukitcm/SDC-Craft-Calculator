@@ -530,3 +530,40 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
  #viewer.compact-summary-active .summary{display:flex}
  #viewer #recipes{max-height:none;overflow:visible}
 }
+
+
+/* 公開の見積もりタブはクラフトの固定スクロールとは独立。 */
+.public-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none;margin-bottom:9px}
+.public-tabs button{min-height:40px;font-size:16px;background:#0e243a;border-color:#3a6082;padding:5px 12px}
+.public-tabs button[aria-pressed=true]{background:#18518a;border-color:#85ceff;box-shadow:inset 0 -3px #85ceff}
+body:has(#quoteViewer:not([hidden])) .hero-inner{min-height:88px;height:auto;grid-template-columns:minmax(0,1fr) minmax(80px,32%)}
+body:has(#quoteViewer:not([hidden])) .hero-copy{padding:8px 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+body:has(#quoteViewer:not([hidden])) .hero-art{min-height:88px}
+body:has(#quoteViewer:not([hidden])) .wordmark-text{font-size:37px;letter-spacing:-2px}
+body:has(#quoteViewer:not([hidden])) .wing{width:25px;height:21px}
+body:has(#quoteViewer:not([hidden])) .wordmark-sub{font-size:8px;letter-spacing:1px}
+body:has(#quoteViewer:not([hidden])) .hero-copy h1{font-size:22px;margin:0}
+body:has(#quoteViewer:not([hidden])) .hero-description,body:has(#quoteViewer:not([hidden])) .hero-kicker{display:none}
+body:has(#quoteViewer:not([hidden])) main{padding:10px 12px}
+.quote-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,32%);gap:12px;align-items:start}
+.quote-items,.quote-summary,.quote-admin{display:grid;gap:12px;min-width:0}
+.quote-add{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+.quote-add label{flex:1 1 200px;min-width:0}
+#quoteCatalog{width:100%;min-height:42px;background:#081522;color:var(--text);border:1px solid #42688a;border-radius:7px;font:inherit;font-size:15px;padding:7px;margin-top:4px}
+#quoteRows,#adminQuoteRows{display:grid;gap:8px}
+.quote-row,.quote-admin-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(68px,.55fr);gap:8px;padding:10px;border:1px solid #345a7c;border-radius:8px;background:#0a1a2b}
+.quote-row-bottom{grid-column:1/-1;display:flex;align-items:center;gap:9px}
+.quote-subtotal{color:var(--ice);font-size:19px;margin-right:auto;overflow-wrap:anywhere}
+.quote-row input{min-height:42px;font-size:16px}
+.quote-summary{position:sticky;top:10px}
+.quote-total{background:#081522;border:1px solid #64768a;border-radius:8px;padding:13px;display:grid;gap:3px}
+.quote-total strong{color:var(--gold);font-size:clamp(24px,3vw,34px);line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#quoteWarning{color:#ffdd91}
+#quoteWarning:empty,#quoteStatus:empty{display:none}
+#quoteCopyText{display:block;width:100%;font:inherit;color:var(--text);background:#081522;border:1px solid #42688a;border-radius:7px;padding:8px;resize:vertical}
+.quote-admin{margin:14px 0}
+.quote-admin-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;align-items:end}
+#admin .admin-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:800px){.quote-layout{grid-template-columns:1fr}.quote-summary{position:static}}
+@media(max-width:600px){#admin .admin-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.quote-row{grid-template-columns:1fr 1fr}.quote-row>label:first-child{grid-column:1/-1}.quote-admin-row{grid-template-columns:1fr 1fr}.quote-admin-row>label:first-child{grid-column:1/-1}.quote-admin-row button{min-width:0}.public-tabs button{font-size:15px}}
