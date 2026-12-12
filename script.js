@@ -623,6 +623,9 @@ function exportJSON(){
 // 隠しレシピ限定。画像は別のサンドボックス内でOCRし、管理トークンにアクセスさせない。
 let ocrTarget=null,ocrImage=null,ocrURL=null,ocrFrame=null,ocrTimer=null,ocrJob=0,ocrRows=[],ocrCrop=null,ocrPointer=null;
 function normalizeOCRName(value){return String(value??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();}
+function isOCRMaterialName(name){
+ return Boolean(name&&/[\p{L}]/u.test(name)&&!/(?:所持|労働|重量|数量|作成|出力|合計|必要数|素材不足|クラフト|レシピ|検索|不足しています|^素材$|^total$|^weight$)/i.test(name));
+}
 function parseOCRText(text,known=[],ratioOnly=false){
  const byName=new Map(known.map(n=>[normalizeOCRName(n),n])),rows=[],unmatched=[];
  const cleanName=n=>n.trim().replace(/^[・●○▪■\-\s]+/,'').trim();
@@ -633,12 +636,20 @@ function parseOCRText(text,known=[],ratioOnly=false){
   const ratio=line.match(/^(.*?)\s*([0-9][0-9,]*)\s*[/／]\s*([0-9][0-9,]*)\s*(?:個|本|枚)?$/);
   if(ratio){
    const rawName=cleanName(ratio[1]),name=byName.get(normalizeOCRName(rawName))||rawName||pendingName;
-   const amount=Number(ratio[3].replace(/,/g,''));pendingName=null;
-   if(name&&!/所持|労働|重量|数量|作成|出力|合計|必要数|素材不足|^素材$/.test(name)&&Number.isSafeInteger(amount)&&amount>=1&&amount<=MAX)rows.push({name,amount});
+   const amount=Number(ratio[3].replace(/,/g,''));
+   if(rawName&&pendingName)unmatched.push(pendingName);pendingName=null;
+   if(isOCRMaterialName(name)&&Number.isSafeInteger(amount)&&amount>=1&&amount<=MAX)rows.push({name,amount});
    else unmatched.push(raw);
    continue;
   }
-  if(ratioOnly){const recognized=byName.get(normalizeOCRName(cleanName(line)));if(recognized){if(pendingName)unmatched.push(pendingName);pendingName=recognized;}else{if(pendingName){unmatched.push(pendingName);pendingName=null;}unmatched.push(raw);}continue;}
+  if(ratioOnly){
+   const rawName=cleanName(line),recognized=byName.get(normalizeOCRName(rawName));
+   // 未登録の素材名も、次の行が数値比なら候補にする（確認後にだけ登録）。
+   const possible=recognized||(isOCRMaterialName(rawName)&&!/[\d/:×*]/.test(rawName)&&rawName.length<=80?rawName:null);
+   if(pendingName)unmatched.push(pendingName);pendingName=possible;
+   if(!possible)unmatched.push(raw);
+   continue;
+  }
   if(/\d\s*[/／]\s*\d/.test(line)){unmatched.push(raw);continue;}
   let match=line.match(/^(.+?)\s*(?:[×xX*✕:：]\s*|\s+)([0-9][0-9,]*)\s*(?:個|本|枚|pcs)?$/i);
   let n,a;
@@ -695,14 +706,28 @@ function acceptOCRImage(file){
  ocrImage=file;ocrURL=URL.createObjectURL(file);$('ocrPreview').src=ocrURL;$('ocrPreviewWrap').hidden=false;ocrRows=[];$('ocrText').value='';$('ocrUnmatched').textContent='';renderOCRRows();resetOCRCrop();
  $('ocrScan').disabled=false;$('ocrStatus').textContent='画像を受け付けました。「画像を読み取る」を押してください。';
 }
+function registerOCRMaterials(d,materials){
+ const added=[];
+ for(const m of materials)if(addMaterialToCatalog(d,m.name))added.push(m.name);
+ return added;
+}
+function ocrNewNames(rows,known){
+ const existing=new Set(known.map(normalizeOCRName)),found=new Map();
+ for(const row of rows){const n=String(row.name??'').trim(),key=normalizeOCRName(n);if(n&&!existing.has(key)&&!found.has(key))found.set(key,n);}
+ return [...found.values()];
+}
+function updateOCRNewSummary(){
+ const names=ocrNewNames(ocrRows,materialNames(data));
+ $('ocrNewSummary').textContent=names.length?'適用時に新規登録：'+names.join('、')+'（重量は未設定）':'';
+}
 function renderOCRRows(){
- const root=$('ocrRows');root.replaceChildren();
+ const root=$('ocrRows');root.replaceChildren();updateOCRNewSummary();
  if(!ocrRows.length){root.append(el('p','muted','素材候補はまだありません。'));return;}
  for(const [i,row] of ocrRows.entries()){
   const line=el('div','ocr-row'),name=el('input'),amount=el('input');
   name.value=row.name;name.setAttribute('aria-label','素材候補'+(i+1)+'の名前');name.setAttribute('list','ocrKnownNames');
   amount.type='number';amount.min='1';amount.max=String(MAX);amount.step='1';amount.value=row.amount;amount.setAttribute('aria-label','素材候補'+(i+1)+'の必要数');
-  name.oninput=()=>row.name=name.value;amount.oninput=()=>row.amount=amount.value;
+  name.oninput=()=>{row.name=name.value;updateOCRNewSummary();};amount.oninput=()=>row.amount=amount.value;
   line.append(name,amount,btn('削除','danger',()=>{ocrRows.splice(i,1);renderOCRRows();}));root.append(line);
  }
  const options=el('datalist');options.id='ocrKnownNames';for(const n of materialNames(data)){const op=el('option');op.value=n;options.append(op);}root.append(options);
@@ -732,8 +757,9 @@ function applyOCR(){
   const commit=()=>{
    if(busy||ocrTarget!==target||!data?.hiddenCategories?.includes(target.category)||(target.recipe&&!target.category.recipes.includes(target.recipe)))return;
    closeOCR();
-   change(()=>{for(const m of materials)addMaterialToCatalog(data,m.name);if(target.recipe){target.recipe.name=name;target.recipe.materials=materials;}else target.category.recipes.push({name,description:'',materials});});
-   status('画像の素材をレシピに反映しました。公開（保存）で確定してください。','success');
+   let added=[];
+   change(()=>{added=registerOCRMaterials(data,materials);if(target.recipe){target.recipe.name=name;target.recipe.materials=materials;}else target.category.recipes.push({name,description:'',materials});});
+   status('画像の素材をレシピに反映しました。'+(added.length?'\n新規素材 '+added.length+'種類を自動登録：'+added.join('、')+'。重量は「素材・重量」タブで設定できます。':'\n既存の素材を使用しました。')+'\n公開（保存）で確定してください。','success');
   };
   if(target.recipe)askAction('既存の素材を置き換えますか？',name+'の素材を確認済みの'+materials.length+'種類に変更します。',commit,'適用する');else commit();
  }catch(e){$('ocrStatus').textContent=e.message;}

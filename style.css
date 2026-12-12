@@ -292,3 +292,7 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 #admin .category-editor,#admin .recipe-editor,#admin .ocr-panel{scroll-margin-top:280px}
 #adminSettingsPane .settings{margin-top:14px}
 @media(max-width:600px){.admin-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.admin-tabs button{min-height:38px;font-size:13px;padding:5px}.admin-recipe-nav{padding:10px}#admin .category-editor,#admin .recipe-editor,#admin .ocr-panel{scroll-margin-top:330px}}
+
+/* OCRで新規登録される素材を適用前に明示。 */
+.ocr-new-summary{color:#a3f7da;background:#123731;border:1px solid #32685e;border-radius:7px;padding:8px 11px;font-size:13px}
+.ocr-new-summary:empty{display:none}

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=17"><script src="script.js?v=21" defer></script>
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=18"><script src="script.js?v=22" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -61,7 +61,7 @@
  <label>読み取った文字（修正可能）<textarea id="ocrText" rows="6" placeholder="素材名 × 個数 を1行ずつ入力すると手動でも取り込めます。"></textarea></label>
  <div class="toolbar"><button id="ocrParse" type="button">素材候補を抽出</button><button id="ocrAddRow" type="button">＋ 素材候補を追加</button></div>
  <p id="ocrUnmatched" class="muted"></p><div id="ocrRows"></div>
- <p class="muted">素材名と個数を必ず確認してください。未登録の素材は適用時に選択候補に追加されます。画像自体は保存されません。</p>
+ <p id="ocrNewSummary" class="ocr-new-summary" role="status"></p><p class="muted">素材名と個数を確認して適用すると、未登録の素材は自動登録されます。重量は空欄のまま「素材・重量」タブで後から設定できます。画像自体は保存されません。</p>
  <button id="ocrApply" type="button" class="primary">確認した素材をレシピに適用</button>
  </section><div id="editor"></div><p id="adminHiddenNotice" class="muted" hidden>隠し機能は表示切り替えです。公開リポジトリに保存したレシピはソースを調べれば誰でも閲覧できます。機密情報は登録しないでください。</p></section></section>
 </main><footer><span class="footer-brand">SDC</span> SHARK DOG CUSTOM <span class="footer-divider">/</span> CRAFT MATERIAL CALCULATOR</footer></body></html>
