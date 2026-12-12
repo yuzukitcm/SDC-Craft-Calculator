@@ -127,6 +127,58 @@
               "amount": 10
             }
           ]
+        },
+        {
+          "name": "塗装キット",
+          "description": "塗装関係",
+          "materials": [
+            {
+              "name": "アルミニウム",
+              "amount": 3
+            }
+          ]
+        },
+        {
+          "name": "ライティングコントローラー",
+          "description": "ヘッドライト、アンダーライトの色変え",
+          "materials": [
+            {
+              "name": "銅",
+              "amount": 15
+            },
+            {
+              "name": "ガラス",
+              "amount": 15
+            }
+          ]
+        },
+        {
+          "name": "ホイールセット",
+          "description": "ホイール関係",
+          "materials": [
+            {
+              "name": "アルミニウム",
+              "amount": 15
+            },
+            {
+              "name": "ゴム",
+              "amount": 15
+            }
+          ]
+        },
+        {
+          "name": "スタンサーキット",
+          "description": "スタンス関係(何度も使用可) 車に乗りアイテムから使うで使用もできる",
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 15
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 15
+            }
+          ]
         }
       ]
     }
