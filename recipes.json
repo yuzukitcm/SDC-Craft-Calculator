@@ -22,6 +22,16 @@
               "amount": 5
             }
           ]
+        },
+        {
+          "name": "タイヤ交換",
+          "description": "タイヤを修理(車4個、バイク2個消費)",
+          "materials": [
+            {
+              "name": "ゴム",
+              "amount": 2
+            }
+          ]
         }
       ]
     }
