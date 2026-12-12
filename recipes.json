@@ -733,5 +733,36 @@
     "炭素",
     "鉄パイプ",
     "銅"
+  ],
+  "quoteCategories": [
+    "修理",
+    "ニトロ"
+  ],
+  "quoteCatalog": [
+    {
+      "name": "1箇所",
+      "price": 250000,
+      "category": "修理"
+    },
+    {
+      "name": "全修理",
+      "price": 1500000,
+      "category": "修理"
+    },
+    {
+      "name": "出張修理",
+      "price": 2500000,
+      "category": "修理"
+    },
+    {
+      "name": "初回",
+      "price": 5000000,
+      "category": "ニトロ"
+    },
+    {
+      "name": "缶と交換",
+      "price": 1000000,
+      "category": "ニトロ"
+    }
   ]
 }
