@@ -174,3 +174,10 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .editor-group-title{margin:18px 0 8px;color:var(--ice)}
 .hidden-category{border-color:#8a7ca8}
 @media(min-width:801px) and (min-height:500px){#viewer .extra-access{padding-bottom:0;margin-top:4px}#viewer .extra-entry{margin-top:2px}}
+
+
+/* 削除などの確認は管理画面内に表示し、標準ダイアログに依存しない。 */
+.action-confirm{background:#30202a;border:1px solid #b56a73;border-radius:8px;padding:10px 12px;display:grid;gap:7px}
+.action-confirm strong{color:#ffd8da}
+.action-confirm p{font-size:13px;color:var(--text);overflow-wrap:anywhere}
+.action-confirm .danger{background:#a63547;border-color:#f28794;color:white}

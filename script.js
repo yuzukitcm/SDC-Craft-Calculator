@@ -4,6 +4,7 @@ const BRANCH='main', MAX=999999, PREFIX='sdc-craft:'+location.pathname+':';
 const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('ja-JP');
 let data=null, baseline=null, editTarget=null, busy=false, totals=new Map(), inputs=[];
 let pendingPublish=null, pageCheckId=0;
+let pendingAction=null;
 let extraUnlocked=false, activeMode='normal';
 const modeQuantities={normal:new Map(),hidden:new Map()};
 // 文字列はtextContentで表示し、レシピにHTMLを混入させない。
@@ -173,7 +174,7 @@ function rememberDraft(){
   else localStorage.removeItem(PREFIX+draftKey(editTarget));
  }catch{ $('draftState').textContent='下書きを保存できません。JSONを書き出してください。';$('draftState').className='muted dirty'; }
 }
-function closeConfirmation(){pendingPublish=null;$('saveConfirm').hidden=true;}
+function closeConfirmation(){pendingPublish=null;$('saveConfirm').hidden=true;closeAction();}
 function edited(){
  closeConfirmation();rememberDraft();pageCheckId++;
  $('publishInfo').className='muted pending';
@@ -191,7 +192,26 @@ function field(label,value,fn,type='text'){
  wrap.append(input);return wrap;
 }
 function change(fn,selector){if(busy)return;fn();edited();editor();if(selector){const item=document.querySelector(selector);if(item){item.scrollIntoView({block:'nearest'});item.querySelector('input')?.focus({preventScroll:true});}}}
-function del(text,fn){return btn(text,'danger',()=>{if(!busy&&confirm(text+'しますか？'))change(fn);});}
+// ブラウザ標準confirmは埋め込みブラウザで抑止されることがあるため使わない。
+function closeAction(){pendingAction=null;$('actionConfirm').hidden=true;}
+function askAction(title,detail,fn,label='削除する'){
+ if(busy)return;
+ closeConfirmation();
+ pendingAction=fn;
+ $('actionTitle').textContent=title;$('actionDetail').textContent=detail;
+ $('confirmAction').textContent=label;$('actionConfirm').hidden=false;
+ $('cancelAction').focus({preventScroll:true});
+}
+function runAction(){
+ if(busy||!pendingAction)return;
+ const action=pendingAction;closeAction();
+ try{void action();}catch(e){status('操作に失敗しました：'+e.message,'error');}
+}
+function del(text,fn,detail=()=>'',kind=text){
+ return btn(text,'danger',()=>askAction(kind+'しますか？',detail(),()=>{
+  change(fn);status(kind+'しました。公開（保存）を押すと全員に反映されます。','success');
+ }));
+}
 function add(text,fn,selector){return btn(text,'',()=>change(fn,selector));}
 function newRecipe(){return {name:'新しいパーツ',description:'',materials:[{name:'',amount:1}]};}
 // パーツの並べ替え：カテゴリ内だけで移動し、レシピ内容は変更しない。
@@ -298,7 +318,7 @@ function renderWeights(){
  }
 }
 function editor(){
- const root=$('editor');clearPartDrag();root.replaceChildren();
+ closeAction();const root=$('editor');clearPartDrag();root.replaceChildren();
  for(const id of ['addCategory','addHiddenCategory','publish','export'])$(id).disabled=!data||busy;
  $('checkPages').disabled=!baseline||busy;draftState();renderWeights();if(!data)return;
  for(const [ci,c] of allCategories(data).entries()){
@@ -309,7 +329,7 @@ function editor(){
   box.append(field('カテゴリ名',c.name,v=>c.name=v));
   const bar=el('div','toolbar');
   const addPart=()=>add('＋ パーツ追加',()=>c.recipes.push(newRecipe()),'#category-'+ci+' .recipe-editor:last-of-type');
-  bar.append(addPart(),del('カテゴリ削除',()=>{const group=hidden?data.hiddenCategories:data.categories;group.splice(hidden?ci-data.categories.length:ci,1);if(hidden&&!group.length)delete data.hiddenCategories;}));box.append(bar);
+  bar.append(addPart(),del('カテゴリ削除',()=>{const group=hidden?data.hiddenCategories:data.categories;group.splice(hidden?ci-data.categories.length:ci,1);if(hidden&&!group.length)delete data.hiddenCategories;},()=>c.name+'（カテゴリ内の全パーツも削除されます）'));box.append(bar);
   if(c.recipes.length>1)box.append(el('p','muted order-hint','⠿ をドラッグして同じカテゴリ内のパーツを並べ替え。上下ボタンでも移動できます。'));
 
   for(const [ri,r] of c.recipes.entries()){
@@ -317,10 +337,10 @@ function editor(){
    rb.append(partOrderControls(rb,ci,ri,r,c));
    rb.append(field('パーツ名',r.name,v=>r.name=v),field('説明（任意）',r.description,v=>r.description=v));
    for(const [mi,m] of r.materials.entries()){
-    const row=el('div','material-editor');row.append(field('素材名',m.name,v=>{m.name=v;renderWeights();}),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1)));rb.append(row);
+    const row=el('div','material-editor');row.append(field('素材名',m.name,v=>{m.name=v;renderWeights();}),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1),()=>r.name+' / '+(m.name||'未入力の素材'),'素材を削除'));rb.append(row);
    }
    const b=el('div','toolbar');
-   b.append(add('＋ 素材追加',()=>r.materials.push({name:'',amount:1}),'#recipe-'+ci+'-'+ri+' .material-editor:last-of-type'),add('パーツを複製',()=>{const clone=JSON.parse(JSON.stringify(r));clone.name=r.name+'（コピー）';c.recipes.splice(ri+1,0,clone);},'#recipe-'+ci+'-'+(ri+1)),del('パーツ削除',()=>c.recipes.splice(ri,1)));
+   b.append(add('＋ 素材追加',()=>r.materials.push({name:'',amount:1}),'#recipe-'+ci+'-'+ri+' .material-editor:last-of-type'),add('パーツを複製',()=>{const clone=JSON.parse(JSON.stringify(r));clone.name=r.name+'（コピー）';c.recipes.splice(ri+1,0,clone);},'#recipe-'+ci+'-'+(ri+1)),del('パーツ削除',()=>c.recipes.splice(ri,1),()=>r.name));
    rb.append(b);box.append(rb);
   }
   const bottom=el('div','bottom-add');bottom.append(addPart());box.append(bottom);root.append(box);
@@ -342,9 +362,9 @@ async function exclusive(fn){
  finally{busy=false;for(const x of $('admin').querySelectorAll('input,button'))x.disabled=false;editor();}
 }
 function adopt(remoteData,target){data=remoteData;baseline=snapshot(data);editTarget=target;rememberDraft();notice('load','');}
-async function latest(auto=false){
+async function latest(auto=false,confirmed=false){
  if(busy)return;
- if(!auto&&dirty()&&!confirm('未公開の下書きを破棄して、GitHubの最新レシピを取得しますか？'))return;
+ if(!auto&&dirty()&&!confirmed){askAction('未公開の下書きを破棄しますか？','GitHubの最新レシピを取得すると、現在の未公開変更が失われます。',()=>latest(false,true),'破棄して取得');return;}
  await exclusive(async()=>{
   const c=config();status('GitHubの最新レシピを取得しています…');
   const r=await remote(c), now=snapshot(r.data);
@@ -440,7 +460,8 @@ function admin(){
  editTarget=siteTarget()||currentTarget();
  const draft=readDraft(currentTarget());
  if(draft){data=draft.data;baseline=draft.base;editTarget=draft.target;status('未公開の下書きを復元しました。','success');}
- $('deleteToken').onclick=()=>{if(confirm('ブラウザからトークンを削除しますか？')){$('token').value='';if(storageSet('token',''))status('ブラウザからトークンを削除しました。GitHub側では失効していません。','success');}};
+ $('deleteToken').onclick=()=>{askAction('ブラウザからトークンを削除しますか？','GitHub上のトークンは失効しません。',()=>{$('token').value='';if(storageSet('token',''))status('ブラウザからトークンを削除しました。GitHub側では失効していません。','success');});$('actionConfirm').scrollIntoView({block:'nearest'});};
+ $('confirmAction').onclick=runAction;$('cancelAction').onclick=()=>{closeAction();status('操作をキャンセルしました。');};
  $('latest').onclick=()=>{closeConfirmation();return latest(false);};$('publish').onclick=publish;$('export').onclick=exportJSON;
  $('confirmPublish').onclick=executePublish;$('cancelPublish').onclick=()=>{closeConfirmation();status('公開をキャンセルしました。編集中の内容は保持されています。');};
  $('checkPages').onclick=()=>checkPublished();

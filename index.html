@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=10"><script src="script.js?v=10" defer></script>
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=11"><script src="script.js?v=11" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -37,6 +37,10 @@
     <strong>変更したレシピを全員に公開しますか？</strong>
     <p id="confirmDetails" class="muted"></p>
     <div class="savebar-buttons"><button id="confirmPublish" type="button" class="primary">はい、公開する</button><button id="cancelPublish" type="button">キャンセル</button></div>
+  </div>
+  <div id="actionConfirm" class="action-confirm" hidden role="alertdialog" aria-labelledby="actionTitle" aria-describedby="actionDetail">
+  <strong id="actionTitle"></strong><p id="actionDetail"></p>
+  <div class="savebar-buttons"><button id="confirmAction" class="danger" type="button">実行する</button><button id="cancelAction" type="button">キャンセル</button></div>
   </div>
   <p id="status" role="status" class="notice" hidden></p>
   <p id="publishInfo" class="muted" aria-live="polite"></p>
