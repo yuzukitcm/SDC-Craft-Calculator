@@ -15,6 +15,7 @@ function storageSet(k,v){try{if(v)localStorage.setItem(PREFIX+k,v);else localSto
 // 重量はkgで最大3桁の小数（1g単位）。未設定と0kgを区別する。
 function weightGrams(value){
  if(value===null||value===undefined||String(value).trim()==='')return null;
+ if(typeof value==='string'&&value.startsWith('invalid-g:'))throw Error('素材重量は0〜999999000の整数（g）で入力してください。');
  if(!['string','number'].includes(typeof value)||!/^\d+(?:\.\d{1,3})?$/.test(String(value).trim()))throw Error('重量は0以上、小数第3位までの数値（kg）にしてください。');
  const [whole,fraction='']=String(value).trim().split('.');
  const g=BigInt(whole)*1000n+BigInt(fraction.padEnd(3,'0'));
@@ -215,6 +216,18 @@ function partOrderControls(card,ci,ri,r,c){
  });
  return row;
 }
+// 管理画面はグラム入力、JSONは旧版互換のkg、計算内部は整数グラム。
+function weightInputValue(value){
+ if(value===undefined||value===null||value==='')return '';
+ if(typeof value==='string'&&value.startsWith('invalid-g:'))return value.slice(10);
+ try{return String(weightGrams(value)??'');}catch{return '';}
+}
+function weightInputToStored(raw){
+ const value=String(raw).trim();
+ if(value==='')return null;
+ if(!/^\d+$/.test(value)||Number(value)>999999000)return 'invalid-g:'+raw;
+ return Number(value)/1000;
+}
 function renderWeights(){
  const root=$('weightEditor');root.replaceChildren();
  if(!data)return;
@@ -223,18 +236,21 @@ function renderWeights(){
  for(const name of names){
   const row=el('label','weight-editor-row');
   const title=el('span','weight-editor-name',name);
-  const input=el('input');input.type='number';input.min='0';input.max='999999';input.step='0.001';input.inputMode='decimal';input.placeholder='未設定';input.disabled=busy;
+  const input=el('input');input.type='text';input.inputMode='numeric';input.pattern='[0-9]*';input.placeholder='未設定';input.disabled=busy;
   const weights=data.materialWeights;
-  input.value=weights&&Object.hasOwn(weights,name)?weights[name]:'';
-  input.setAttribute('aria-label',name+'の1個あたり重量（kg）');
+  input.value=weights&&Object.hasOwn(weights,name)?weightInputValue(weights[name]):'';
+  input.setAttribute('aria-label',name+'の1個あたり重量（g）');
   input.oninput=()=>{
    if(!data.materialWeights)data.materialWeights=Object.create(null);
    // JSONから復元した辞書も安全に更新する。
-   if(input.value==='')delete data.materialWeights[name];else Object.defineProperty(data.materialWeights,name,{value:input.value,writable:true,enumerable:true,configurable:true});
+   const stored=weightInputToStored(input.value);
+   const invalid=typeof stored==='string';input.setAttribute('aria-invalid',String(invalid));
+   if(stored===null)delete data.materialWeights[name];else Object.defineProperty(data.materialWeights,name,{value:stored,writable:true,enumerable:true,configurable:true});
    if(!Object.keys(data.materialWeights).length)delete data.materialWeights;
    edited();
   };
-  row.append(title,input,el('span','muted','kg'));root.append(row);
+  if(typeof weights?.[name]==='string'&&weights[name].startsWith('invalid-g:'))input.setAttribute('aria-invalid','true');
+  row.append(title,input,el('span','muted','g'));root.append(row);
  }
 }
 function editor(){
