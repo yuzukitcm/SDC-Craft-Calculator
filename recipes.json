@@ -941,6 +941,27 @@
       "name": "ドリフトチューニング",
       "price": 5000000,
       "category": "ドリフトチューニング"
+    },
+    {
+      "name": "V12",
+      "price": 500000000,
+      "category": "エンジンスワップ",
+      "highlight": true
+    },
+    {
+      "name": "V8",
+      "price": 300000000,
+      "category": "エンジンスワップ"
+    },
+    {
+      "name": "V6",
+      "price": 100000000,
+      "category": "エンジンスワップ"
+    },
+    {
+      "name": "I4",
+      "price": 50000000,
+      "category": "エンジンスワップ"
     }
   ]
 }
