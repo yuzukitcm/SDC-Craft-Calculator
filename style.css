@@ -114,3 +114,9 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 #status.error{font-weight:700}
 #publishInfo.pending{color:var(--gold)}
 #publishInfo.confirmed{color:#a3f7da}
+
+/* 最新データ取得の表示。計算機本体とスクロール機能は維持。 */
+.viewer-refresh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.viewer-refresh button{min-height:30px;padding:3px 10px;font-size:12px}
+#recipeSource{font-size:11px;line-height:1.4}
+#recipeSource.fallback{color:var(--gold)}

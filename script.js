@@ -19,13 +19,60 @@ function validate(source){
 }
 const snapshot=d=>JSON.stringify(d);
 const quantity=v=>{const n=Number(v);return Number.isFinite(n)?Math.min(MAX,Math.max(0,Math.floor(n))):0;};
-// ページを開くたびにキャッシュを回避してJSONを取得する。
-async function load(){const r=await fetch('./recipes.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return validate(await r.json());}
+// 公開リポジトリから認証なしで最新レシピを取得。Pages再公開を待たない。
+// 管理者トークンは一切送信しない。API制限や通信障害時はRaw、最後にPagesへ切り替える。
+const PUBLIC_API='https://api.github.com/repos/yuzukitcm/SDC-Craft-Calculator/contents/recipes.json';
+const PUBLIC_RAW='https://raw.githubusercontent.com/yuzukitcm/SDC-Craft-Calculator/main/recipes.json';
+async function publicJSON(url,api=false){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+ try{
+  const r=await fetch(url,{cache:'no-store',credentials:'omit',signal:controller.signal,headers:api?{Accept:'application/vnd.github+json'}:{}});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const body=await r.json();
+  if(api){if(body.type!=='file'||body.encoding!=='base64'||!body.content)throw Error('GitHubデータ形式が不正です');return validate(JSON.parse(decode(body.content)));}
+  return validate(body);
+ }finally{clearTimeout(timer);}
+}
+async function loadWithSource(){
+ const t=Date.now();
+ try{return {data:await publicJSON(PUBLIC_API+'?ref=main&t='+t,true),source:'api'};}catch{}
+ try{return {data:await publicJSON(PUBLIC_RAW+'?t='+t),source:'raw'};}catch{}
+ return {data:await publicJSON('./recipes.json?t='+t),source:'pages'};
+}
+async function load(){return (await loadWithSource()).data;}
+function sourceMessage(result){
+ const e=$('recipeSource');if(!e)return;
+ e.className='muted '+(result.source==='api'?'':'fallback');
+ e.textContent=result.source==='api'?'GitHubから取得済み':result.source==='raw'?'GitHubから取得済み（キャッシュ遅延の可能性あり）':'GitHub直接取得に失敗：公開済みデータを表示中';
+}
+// 同じカテゴリ・パーツ名が一意の場合だけ、更新前に入力した個数を引き継ぐ。
+const entryKey=(category,recipe)=>JSON.stringify([category,recipe.name]);
+function preservedQuantities(){
+ const counts=new Map(),values=new Map();
+ for(const i of inputs){const k=entryKey(i.category,i.recipe);counts.set(k,(counts.get(k)||0)+1);values.set(k,i.q);}
+ for(const [k,n] of counts)if(n!==1)values.delete(k);
+ return values;
+}
+async function refreshViewer(){
+ const button=$('refreshRecipes'),e=$('recipeSource');if(button.disabled)return;
+ button.disabled=true;e.textContent='最新レシピを取得中…';
+ try{
+  const result=await loadWithSource();
+  if(snapshot(result.data)!==snapshot(data)){
+   const saved=preservedQuantities(),counts=new Map(),scroll=$('recipes').scrollTop;
+   for(const c of result.data.categories)for(const r of c.recipes){const k=entryKey(c.name,r);counts.set(k,(counts.get(k)||0)+1);}
+   for(const [k,n] of counts)if(n!==1)saved.delete(k);
+   data=result.data;viewer(saved);$('recipes').scrollTop=scroll;
+  }
+  sourceMessage(result);
+ }catch{e.className='muted fallback';e.textContent='更新できませんでした。現在のレシピを保持しています。';}
+ finally{button.disabled=false;}
+}
 // 閲覧画面：各パーツの個数から素材を合算する。BigIntで整数精度を保持。
 function compute(entries){const map=new Map();let count=0n,total=0n;for(const {recipe,q} of entries){if(!q)continue;count+=BigInt(q);for(const m of recipe.materials){const amount=BigInt(m.amount)*BigInt(q);map.set(m.name,(map.get(m.name)||0n)+amount);total+=amount;}}return {map,count,total};}
 function sorted(map){return [...map].sort((a,b)=>a[0].localeCompare(b[0],'ja'));}
 function recalc(){const r=compute(inputs);totals=r.map;$('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);$('total').textContent=fmt(r.total);const list=$('totals');list.replaceChildren();if(!totals.size)list.append(el('p','empty','作成するパーツを選択してください。'));for(const [n,a] of sorted(totals)){const row=el('div','material');row.append(el('span','',n),el('strong','',fmt(a)));list.append(row);}$('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';}
-function viewer(){const root=$('recipes');root.replaceChildren();inputs=[];if(!data.categories.length)root.append(el('p','empty','公開レシピはありません。'));for(const c of data.categories){const section=el('section','category'), grid=el('div','cards');section.append(el('h3','',c.name),grid);if(!c.recipes.length)grid.append(el('p','empty','パーツが登録されていません。'));for(const recipe of c.recipes){const card=el('article','card');card.append(el('h4','',recipe.name));if(recipe.description)card.append(el('p','muted',recipe.description));const tags=el('div','tags');for(const m of recipe.materials)tags.append(el('span','tag',m.name+' × '+fmt(m.amount)));const control=el('div','quantity'), input=el('input');Object.assign(input,{type:'number',min:'0',max:String(MAX),step:'1',inputMode:'numeric',value:'0'});input.setAttribute('aria-label',recipe.name+'の作成個数');const entry={recipe,q:0,input};function update(v,sync=true){entry.q=quantity(v);if(sync)input.value=String(entry.q);card.classList.toggle('selected',entry.q>0);minus.disabled=entry.q===0;plus.disabled=entry.q===MAX;recalc();}const minus=btn('−','',()=>update(entry.q-1)),plus=btn('+','primary',()=>update(entry.q+1));minus.setAttribute('aria-label',recipe.name+'を1個減らす');plus.setAttribute('aria-label',recipe.name+'を1個増やす');minus.disabled=true;entry.update=update;inputs.push(entry);input.oninput=()=>update(input.value,false);input.onchange=()=>update(input.value);control.append(minus,input,plus);card.append(tags,control);grid.append(card);}root.append(section);}recalc();}
+function viewer(saved=new Map()){const root=$('recipes');root.replaceChildren();inputs=[];if(!data.categories.length)root.append(el('p','empty','公開レシピはありません。'));for(const c of data.categories){const section=el('section','category'), grid=el('div','cards');section.append(el('h3','',c.name),grid);if(!c.recipes.length)grid.append(el('p','empty','パーツが登録されていません。'));for(const recipe of c.recipes){const card=el('article','card');card.append(el('h4','',recipe.name));if(recipe.description)card.append(el('p','muted',recipe.description));const tags=el('div','tags');for(const m of recipe.materials)tags.append(el('span','tag',m.name+' × '+fmt(m.amount)));const control=el('div','quantity'), input=el('input');Object.assign(input,{type:'number',min:'0',max:String(MAX),step:'1',inputMode:'numeric',value:'0'});input.setAttribute('aria-label',recipe.name+'の作成個数');const entry={recipe,category:c.name,q:0,input};function update(v,sync=true){entry.q=quantity(v);if(sync)input.value=String(entry.q);card.classList.toggle('selected',entry.q>0);minus.disabled=entry.q===0;plus.disabled=entry.q===MAX;recalc();}const minus=btn('−','',()=>update(entry.q-1)),plus=btn('+','primary',()=>update(entry.q+1));minus.setAttribute('aria-label',recipe.name+'を1個減らす');plus.setAttribute('aria-label',recipe.name+'を1個増やす');minus.disabled=true;entry.update=update;inputs.push(entry);input.oninput=()=>update(input.value,false);input.onchange=()=>update(input.value);control.append(minus,input,plus);card.append(tags,control);grid.append(card);const initial=saved.get(entryKey(c.name,recipe))||0;if(initial>0){entry.q=initial;input.value=String(initial);card.classList.add('selected');minus.disabled=false;plus.disabled=initial===MAX;}}root.append(section);}recalc();}
 async function copy(){const text=['【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';}catch{prompt('以下をコピーしてください。',text);}}
 // 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
 const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
@@ -134,11 +181,11 @@ async function checkPublished(base=baseline,target=editTarget){
  if(!base||target!==siteTarget()){info.className='muted';info.textContent='このPagesサイトと保存先が異なるため、公開反映の比較はできません。';return;}
  info.className='muted';info.textContent='公開サイトへの反映を確認しています…';
  try{
-  const page=await load();
+  const result=await loadWithSource();
   if(id!==pageCheckId||dirty())return;
-  const matched=snapshot(page)===base;
+  const matched=snapshot(result.data)===base;
   info.className='muted '+(matched?'confirmed':'pending');
-  info.textContent=matched?'公開サイトにも反映済みです。利用者はページを開き直すと最新レシピを利用できます。':'GitHubに保存済み。公開サイトは反映待ちです。後で「公開反映を確認」を押してください。';
+  info.textContent=matched?'使用画面の取得先で保存したレシピを確認しました。最新版の使用画面を開き直すか「最新レシピを取得」を押してください。':'GitHubに保存済み。使用画面の取得先にまだ反映されていません（通信・キャッシュの遅延）。後で再確認してください。';
  }catch{if(id===pageCheckId){info.className='muted pending';info.textContent='公開サイトへの反映を確認できませんでした。GitHubの保存結果とは別です。';}}
 }
 // 最初のクリックでページ内確認を表示する。window.confirmは使わない。
@@ -211,5 +258,5 @@ function admin(){
  editor();
  if($('token').value.trim())latest(true);
 }
-async function init(){const isAdmin=location.hash==='#admin';try{data=await load();baseline=snapshot(data);notice('load','');}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else if(data){$('viewer').hidden=false;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}}
+async function init(){const isAdmin=location.hash==='#admin';try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else if(data){$('viewer').hidden=false;$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}}
 window.addEventListener('hashchange',()=>location.reload());init();
