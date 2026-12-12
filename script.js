@@ -718,11 +718,24 @@ function closeOCR(){
  $('ocrPreview').removeAttribute('src');$('ocrPreviewWrap').hidden=true;$('ocrSelection').hidden=true;ocrCrop=null;ocrPartCrop=null;ocrPointer=null;$('ocrFile').value='';$('ocrPartSelection').hidden=true;$('ocrPartStatus').textContent='';
  $('ocrPanel').hidden=true;
 }
+function placeholderOCRPartName(name){return !String(name??'').trim()||String(name).trim()==='新しいパーツ';}
+function shouldFillOCRPartName(current,initial){return placeholderOCRPartName(current)||String(current).trim()===String(initial??'').trim();}
+let ocrRecognizedPart='',ocrPartInputAtScan='';
+function receiveOCRPartName(value,note=''){
+ const part=String(value||'').trim().slice(0,150);
+ if(!part||placeholderOCRPartName(part))return false;
+ ocrRecognizedPart=part;
+ const input=$('ocrPartName');
+ if(shouldFillOCRPartName(input.value,ocrPartInputAtScan))input.value=part;
+ $('ocrUsePartName').hidden=input.value===part;
+ $('ocrPartStatus').textContent='読み取り候補：'+part+(note?' / '+String(note).slice(0,180):'');
+ return true;
+}
 function openOCR(category,recipe){
  if(busy||!data?.hiddenCategories?.includes(category))return;
  if(adminTab!=='hidden')switchAdminTab('hidden');
  closeOCR();ocrTarget={category,recipe};$('ocrTarget').textContent=category.name+' / '+(recipe?recipe.name+'（素材を置換）':'新規パーツ');
- $('ocrPartName').value=recipe?.name||'';$('ocrPartStatus').textContent='画像の出力アイテム欄から読み取ります。';$('ocrText').value='';$('ocrStatus').textContent='画像を貼り付けてください。';$('ocrUnmatched').textContent='';
+ $('ocrPartName').value=placeholderOCRPartName(recipe?.name)?'':recipe.name;ocrRecognizedPart='';$('ocrUsePartName').hidden=true;$('ocrPartStatus').textContent='画像の出力アイテム欄から読み取ります。';$('ocrText').value='';$('ocrStatus').textContent='画像を貼り付けてください。';$('ocrUnmatched').textContent='';
  renderOCRRows();$('ocrPanel').hidden=false;$('ocrScan').disabled=true;
  $('ocrPanel').scrollIntoView({block:'start'});$('ocrDrop').focus({preventScroll:true});
 }
@@ -787,19 +800,19 @@ function extractOCR(){
 }
 async function scanOCR(){
  if(!ocrImage||!ocrTarget||busy)return;
- stopOCR();const job=ocrJob,file=ocrImage;$('ocrScan').disabled=true;$('ocrStatus').textContent='OCRエンジンを読み込んでいます…';
+ stopOCR();const job=ocrJob,file=ocrImage;ocrPartInputAtScan=$('ocrPartName').value;ocrRecognizedPart='';$('ocrUsePartName').hidden=true;$('ocrScan').disabled=true;$('ocrStatus').textContent='OCRエンジンを読み込んでいます…';
  try{
-  const prepared=await prepareOCRImage(file,ocrCrop);const bytes=await prepared.arrayBuffer();const partBytes=ocrPartCrop?await (await prepareOCRImage(file,ocrPartCrop)).arrayBuffer():null;if(job!==ocrJob)return;
+  const prepared=await prepareOCRImage(file,ocrCrop);const bytes=await prepared.arrayBuffer();const partBytes=ocrPartCrop?await (await prepareOCRImage(file,ocrPartCrop)).arrayBuffer():null;const headerBytes=$('ocrMode').value==='game'?await (await prepareOCRImage(file,{x:.392,y:.301,w:.23,h:.035})).arrayBuffer():null;if(job!==ocrJob)return;
   const frame=el('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.title='画像文字認識';ocrFrame=frame;
-  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,partBytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data),tightCrop:$('ocrMode').value==='game'&&ocrCrop?.x===.424&&ocrCrop?.w===.194,knownParts:[...new Set([...allCategories(data).flatMap(c=>c.recipes.map(r=>r.name)),...materialNames(data)])]},'*',partBytes?[bytes,partBytes]:[bytes]);};
-  frame.src='ocr-frame.html?v=5';document.body.append(frame);
+  frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,partBytes,headerBytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data),tightCrop:$('ocrMode').value==='game'&&ocrCrop?.x===.424&&ocrCrop?.w===.194,knownParts:[...new Set([...allCategories(data).flatMap(c=>c.recipes.map(r=>r.name)),...materialNames(data)])]},'*',[bytes,...(partBytes?[partBytes]:[]),...(headerBytes?[headerBytes]:[])]);};
+  frame.src='ocr-frame.html?v=6';document.body.append(frame);
   ocrTimer=setTimeout(()=>{if(job===ocrJob){stopOCR();$('ocrStatus').textContent='読み取りがタイムアウトしました。画像を小さくするか、文字を手入力してください。';}},180000);
  }catch(e){if(job===ocrJob){stopOCR();$('ocrStatus').textContent='画像を読み込めませんでした。';}}
 }
 function applyOCR(){
  if(busy||!ocrTarget)return;
  try{
-  const target=ocrTarget,name=$('ocrPartName').value.trim();if(!name)throw Error('パーツ名を入力してください。');
+  const target=ocrTarget,name=$('ocrPartName').value.trim();if(placeholderOCRPartName(name))throw Error('正しいパーツ名を入力してください。');
   if(!data?.hiddenCategories?.includes(target.category)||(target.recipe&&!target.category.recipes.includes(target.recipe)))throw Error('対象レシピが変更されました。開き直してください。');
   const materials=checkedOCRMaterials(ocrRows,materialNames(data));
   const commit=()=>{
@@ -852,6 +865,7 @@ async function pasteOCRImage(){
  }catch{$('ocrDrop').focus();$('ocrStatus').textContent='貼り付け欄をクリックして Ctrl＋V を押してください。クリップボードの読み取り許可が必要な場合があります。';}
 }
 function initOCR(){
+ $('ocrUsePartName').onclick=()=>{if(ocrRecognizedPart){$('ocrPartName').value=ocrRecognizedPart;$('ocrUsePartName').hidden=true;}};
  $('ocrClose').onclick=closeOCR;$('ocrScan').onclick=scanOCR;$('ocrParse').onclick=extractOCR;
  $('ocrAddRow').onclick=()=>{ocrRows.push({name:'',amount:1});renderOCRRows();};
  $('ocrApply').onclick=applyOCR;$('ocrFile').onchange=e=>acceptOCRImage(e.target.files[0]);
@@ -873,9 +887,10 @@ function initOCR(){
  window.addEventListener('message',e=>{
   if(!ocrFrame||e.source!==ocrFrame.contentWindow||e.origin!=='null'||!e.data||e.data.job!==ocrJob)return;
   if(e.data.kind==='sdc-ocr-progress'){$('ocrStatus').textContent=String(e.data.stage||'読み取り中…').slice(0,100)+' '+Math.round(Math.min(1,Math.max(0,Number(e.data.progress)||0))*100)+'%';}
+  else if(e.data.kind==='sdc-ocr-part'){receiveOCRPartName(e.data.partName,e.data.partNote);}
   else if(e.data.kind==='sdc-ocr-result'){
    const text=String(e.data.text||'').slice(0,100000);stopOCR();$('ocrText').value=text;
-   const part=String(e.data.partName||'').trim().slice(0,150);if(part){if(!ocrTarget.recipe||!$('ocrPartName').value.trim())$('ocrPartName').value=part;$('ocrPartStatus').textContent='読み取り候補：'+part+(e.data.partNote?' / '+String(e.data.partNote).slice(0,180):'');}else $('ocrPartStatus').textContent='パーツ名を読み取れませんでした。金色の枠を調整するか手入力してください。';
+   if(!receiveOCRPartName(e.data.partName,e.data.partNote)&&!ocrRecognizedPart)$('ocrPartStatus').textContent='パーツ名を読み取れませんでした。金色の枠を調整するか手入力してください。';
    if(Array.isArray(e.data.rows)&&e.data.rows.length){
     ocrRows=e.data.rows.slice(0,40).map(r=>({name:String(r.name||'').slice(0,150),amount:Number.isSafeInteger(r.amount)&&r.amount>0&&r.amount<=MAX?r.amount:'',note:String(r.note||'').slice(0,200)}));
     $('ocrUnmatched').textContent=String(e.data.warning||'').slice(0,2000);

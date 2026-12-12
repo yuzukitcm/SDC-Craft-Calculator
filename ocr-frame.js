@@ -98,7 +98,7 @@ function nameResult(results,known){
 }
 window.addEventListener('message',async e=>{
  if(started||e.source!==parent||e.data?.kind!=='sdc-ocr-start')return;
- started=true;const {job,bytes,partBytes,type,mode,tightCrop}=e.data;
+ started=true;const {job,bytes,partBytes,headerBytes,type,mode,tightCrop}=e.data;
  const known=Array.isArray(e.data.known)?e.data.known.filter(n=>typeof n==='string').slice(0,2000):[];
  let partName='',partNote='';
  const send=(kind,extra={})=>parent.postMessage({kind,job,...(kind==='sdc-ocr-result'?{partName,partNote}:{}),...extra},e.origin);
@@ -107,20 +107,32 @@ window.addEventListener('message',async e=>{
   if(!globalThis.Tesseract)throw Error('OCR library unavailable');
   worker=await Tesseract.createWorker(['jpn','eng'],1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',cacheMethod:'none',logger:m=>{if(!structured)send('sdc-ocr-progress',{stage,progress:m.progress});}});
   const read=async(c,psm,whitelist='')=>{await worker.setParameters({tessedit_pageseg_mode:String(psm),tessedit_char_whitelist:whitelist,preserve_interword_spaces:'1',user_defined_dpi:'300'});return (await worker.recognize(c)).data;};
-  if(partBytes){
-   stage='出力アイテム名を読み取り中…';
-   const partImage=await createImageBitmap(new Blob([partBytes],{type:'image/png'}));
+  const partKnown=Array.isArray(e.data.knownParts)?e.data.knownParts.filter(n=>typeof n==='string'&&n!=='新しいパーツ').slice(0,2000):[];
+  async function readPartRegion(buffer){
+   if(!buffer)return {name:'',note:''};
+   const bitmap=await createImageBitmap(new Blob([buffer],{type:'image/png'}));
    try{
-    const pc=canvas(partImage.width,partImage.height);pc.getContext('2d').drawImage(partImage,0,0);
+    const pc=canvas(bitmap.width,bitmap.height);pc.getContext('2d').drawImage(bitmap,0,0);
     const results=[];
-    for(const variant of ['soft','contrast','hard']){
-     const result=await read(section(pc,0,0,pc.width,pc.height,variant),7);
+    for(const [variant,psm] of [['soft',7],['contrast',7],['hard',8],['soft',13]]){
+     const result=await read(section(pc,0,0,pc.width,pc.height,variant,20),psm);
      result.text=String(result.text||'').replace(/(?:[×xX]\s*\d+)\s*$/,'').trim();
      results.push(result);
     }
-    const part=nameResult(results,Array.isArray(e.data.knownParts)?e.data.knownParts.filter(n=>typeof n==='string').slice(0,2000):[]);
-    partName=part.name;partNote=part.note;
-   }finally{partImage.close();}
+    return nameResult(results,partKnown);
+   }finally{bitmap.close();}
+  }
+  if(partBytes||headerBytes){
+   stage='出力アイテム名を読み取り中…';
+   let output={name:'',note:''},header={name:'',note:''};
+   try{output=await readPartRegion(partBytes);}catch{}
+   if(headerBytes&&(!output.name||!partKnown.includes(output.name))){
+    stage='レシピ見出しを照合中…';try{header=await readPartRegion(headerBytes);}catch{}
+   }
+   // 出力アイテム名が優先。見出しは出力名を認識できない場合だけ補助として使用。
+   if(output.name){partName=output.name;partNote=output.note;if(header.name&&header.name!==output.name)partNote=[partNote,'見出し候補：'+header.name].filter(Boolean).join(' / ');}
+   else if(header.name){partName=header.name;partNote='レシピ見出しから取得。出力アイテム名を確認してください。';}
+   if(partName)send('sdc-ocr-part',{partName,partNote});
   }
   const file=new Blob([bytes],{type});
   if(mode!=='game'){stage='画像全体を読み取り中…';const result=await read(file,6);send('sdc-ocr-result',{text:result.text||''});return;}
