@@ -26,8 +26,8 @@ function weightGrams(value){
  return g;
 }
 function formatKg(g){
- // 1kg以下はg、1kgを超える場合はkgで表示する。コピー結果も共通。
- if(g<=1000n)return fmt(g)+' g';
+ // 1kg未満はg、1kg以上はkgで表示する。コピー結果も共通。
+ if(g<1000n)return fmt(g)+' g';
  const whole=g/1000n,fraction=String(g%1000n).padStart(3,'0').replace(/0+$/,'');
  return fmt(whole)+(fraction?'.'+fraction:'')+' kg';
 }
