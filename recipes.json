@@ -616,6 +616,39 @@
           ]
         }
       ]
+    },
+    {
+      "name": "中間素材",
+      "recipes": [
+        {
+          "name": "スプリング",
+          "description": "",
+          "materials": [
+            {
+              "name": "金属スクラップ",
+              "amount": 5
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "name": "ストック",
+          "description": "",
+          "materials": [
+            {
+              "name": "プラスチック",
+              "amount": 10
+            },
+            {
+              "name": "ゴム",
+              "amount": 5
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
