@@ -700,3 +700,12 @@ body:has(#coinViewer:not([hidden])) main{padding:10px 12px}
 #adminQuotePane .quote-drop-before{box-shadow:0 -3px #72c4ff}
 #adminQuotePane .quote-drop-after{box-shadow:0 3px #72c4ff}
 @media(max-width:600px){#adminQuotePane .quote-order-controls .order-button{min-height:40px;min-width:40px}}
+
+
+/* 見積もり項目の任意強調。注目マークは追加しない。選択中は青色の状態表示を残す。 */
+#quoteViewer .quote-price-row.quote-featured{background:linear-gradient(100deg,#332b21,#14263a 85%);box-shadow:inset 0 0 0 1px #d3ab56}
+#quoteViewer .quote-price-row.quote-featured .quote-price-name,#quoteViewer .quote-price-row.quote-featured .quote-price-value{color:#ffe2a4}
+#quoteViewer .quote-price-row.quote-featured.quote-picked{background:#10385d;box-shadow:inset 3px 0 #72c4ff,inset 0 0 0 1px #d3ab56}
+#adminQuotePane .quote-highlight-setting{grid-column:1/-1}
+#adminQuotePane .quote-featured-editor{border-color:#d3ab56}
+#adminQuotePane .quote-featured-editor .quote-highlight-setting{border-color:#b18a46;background:#332b21}

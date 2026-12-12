@@ -91,7 +91,7 @@ function validate(source){
    if(category&&!quoteCategories.includes(category))throw Error(n+'の見積もりカテゴリを確認してください。');
    const key=JSON.stringify([category,n]);
    if(names.has(key))throw Error('同じ見積もりカテゴリ内で項目名が重複しています：'+n);names.add(key);
-   return {name:n,price:Number(p),...(category?{category}:{})};
+   return {name:n,price:Number(p),...(category?{category}:{}),...(item.highlight===true?{highlight:true}:{})};
   });
   if(catalog.length)result.quoteCatalog=catalog;
  }
@@ -1069,6 +1069,7 @@ function renderQuoteCatalog(){
   const title=el('h3','quote-price-heading');title.append(el('span','',category||'未分類'),el('span','quote-panel-count',list.length+' 項目'));panel.append(title);
   for(const {item} of list){
    const key=quoteCatalogKey(item),selected=quoteSelectedRow(key),row=el('div','quote-price-row');
+   row.classList.toggle('quote-featured',item.highlight===true);
    const name=el('strong','quote-price-name',item.name),price=el('span','quote-price-value',fmt(selected?selected.price:item.price)+' 円');
    const qty=el('div','quote-price-quantity'),input=el('input');input.type='text';input.inputMode='numeric';input.pattern='[0-9]*';input.value=String(catalogQuantity(selected?.qty));input.setAttribute('aria-label',item.name+'の数量');
    const change=v=>{const q=setCatalogQuantity(item,v);input.value=String(q);price.textContent=fmt(quoteSelectedRow(key)?.price??item.price)+' 円';updateQuote();};
@@ -1245,6 +1246,15 @@ function quoteOrderControls(card,kind,category,index,length,label){
  card.addEventListener('drop',e=>{if(!allowed())return;e.preventDefault();e.stopPropagation();const from=quoteDrag.index,slot=slotAt(e);reorderQuote(kind,category,from,slot);});
  return bar;
 }
+function quoteHighlightField(item,card){
+ const label=el('label','highlight-setting quote-highlight-setting'),input=el('input');
+ input.type='checkbox';input.checked=item.highlight===true;input.disabled=busy;
+ input.setAttribute('aria-label',(item.name||'見積もり項目')+'を使用画面で強調する');
+ label.append(input,el('span','highlight-setting-label','使用画面で強調する'));
+ card.classList.toggle('quote-featured-editor',input.checked);
+ input.onchange=()=>{if(busy)return;setPartHighlight(item,input.checked);card.classList.toggle('quote-featured-editor',input.checked);edited();};
+ return label;
+}
 function renderAdminQuote(){
  const root=$('adminQuoteRows'),categoryRoot=$('adminQuoteCategories');clearQuoteDrag();root.replaceChildren();categoryRoot.replaceChildren();
  for(const id of ['adminQuoteAdd','addQuoteCategory','newQuoteCategory'])$(id).disabled=!data||busy;
@@ -1271,7 +1281,7 @@ function renderAdminQuote(){
   categoryLabel.append(select);
   const name=field('項目名',row.name,v=>row.name=v),price=field('単価（円）',row.price,v=>row.price=v);
   price.querySelector('input').inputMode='numeric';
-  box.append(categoryLabel,name,price,del('削除',()=>data.quoteCatalog.splice(i,1),()=>row.name||'未入力の項目','見積もり項目を削除'));
+  box.append(categoryLabel,name,price,del('削除',()=>data.quoteCatalog.splice(i,1),()=>row.name||'未入力の項目','見積もり項目を削除'),quoteHighlightField(row,box));
   for(const e of box.querySelectorAll('input,button,select'))e.disabled=busy;box.prepend(quoteOrderControls(box,'item',category,index,siblings.length,row.name||'未入力の項目'));root.append(box);
  }
 }
