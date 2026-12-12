@@ -253,3 +253,16 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
  #viewer .craft-heading-top .viewer-refresh{gap:4px 6px}
  #viewer .category-nav{gap:4px 6px;padding:4px 2px}
 }
+
+/* 管理者の隠しレシピ限定OCR */
+.ocr-panel{display:grid;gap:12px;margin:16px 0;scroll-margin-top:230px;border-color:#8a7ca8}
+.ocr-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ocr-drop{border:2px dashed #6197c5;border-radius:10px;background:#0b1928;padding:18px;text-align:center}
+.ocr-drop:focus{outline:2px solid var(--ice);outline-offset:2px}
+.ocr-file-label{display:block;margin:10px auto 0;max-width:420px}
+#ocrPreview{display:block;max-width:100%;max-height:340px;object-fit:contain;margin:auto}
+#ocrText{width:100%;margin-top:4px;border:1px solid #35546b;border-radius:7px;padding:9px;background:#081522;color:var(--text);font:inherit;resize:vertical}
+#ocrRows{display:grid;gap:8px}
+.ocr-row{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;align-items:center;gap:8px}
+.ocr-open{border-color:#8a7ca8;color:#e1d3f4}
+#ocrUnmatched{color:#ffcf7b;white-space:pre-wrap}

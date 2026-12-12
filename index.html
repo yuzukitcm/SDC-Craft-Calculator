@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=14"><script src="script.js?v=18" defer></script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=15"><script src="script.js?v=19" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -44,5 +44,16 @@
   </div>
   <p id="status" role="status" class="notice" hidden></p>
   <p id="publishInfo" class="muted" aria-live="polite"></p>
-</section><section class="panel extra-settings"><h3>隠し計算機の設定</h3><label for="adminExtraCode">解除用の合言葉<input id="adminExtraCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="英数字または日本語"></label><p class="muted">英数字・日本語に対応。変更後は「公開（保存）」で確定します。合言葉が変わると、利用者は新しい合言葉で再解除が必要になります。これは表示切り替え用の合言葉で、機密情報の保護には使えません。</p></section><section class="panel weight-settings"><h3>素材登録・重量の設定</h3><p class="muted">素材1個あたりの重量をグラム（g）で入力してください。例：500gなら「500」。使用画面ではkgに自動換算します。同じ素材名に共通で適用し、空欄は未設定、0は重量なしとして扱います。</p><div class="material-register"><label for="newMaterialName">新しい素材名<input id="newMaterialName" type="text" placeholder="例：銅" autocomplete="off"></label><button id="registerMaterial" type="button" class="primary">＋ 素材登録</button></div><p id="materialRegisterStatus" class="muted" role="status"></p><p class="muted">登録済みの素材は各パーツの素材名から選択できます。既存レシピの素材も自動で候補になります。</p><div id="weightEditor"></div></section><div id="editor"></div><p class="muted">隠し機能は表示切り替えです。公開リポジトリに保存したレシピはソースを調べれば誰でも閲覧できます。機密情報は登録しないでください。</p></section>
+</section><section class="panel extra-settings"><h3>隠し計算機の設定</h3><label for="adminExtraCode">解除用の合言葉<input id="adminExtraCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="英数字または日本語"></label><p class="muted">英数字・日本語に対応。変更後は「公開（保存）」で確定します。合言葉が変わると、利用者は新しい合言葉で再解除が必要になります。これは表示切り替え用の合言葉で、機密情報の保護には使えません。</p></section><section class="panel weight-settings"><h3>素材登録・重量の設定</h3><p class="muted">素材1個あたりの重量をグラム（g）で入力してください。例：500gなら「500」。使用画面ではkgに自動換算します。同じ素材名に共通で適用し、空欄は未設定、0は重量なしとして扱います。</p><div class="material-register"><label for="newMaterialName">新しい素材名<input id="newMaterialName" type="text" placeholder="例：銅" autocomplete="off"></label><button id="registerMaterial" type="button" class="primary">＋ 素材登録</button></div><p id="materialRegisterStatus" class="muted" role="status"></p><p class="muted">登録済みの素材は各パーツの素材名から選択できます。既存レシピの素材も自動で候補になります。</p><div id="weightEditor"></div></section><section id="ocrPanel" class="panel ocr-panel" hidden aria-labelledby="ocrTitle">
+ <div class="ocr-head"><h3 id="ocrTitle">画像からレシピを読み取る</h3><button id="ocrClose" type="button">閉じる</button></div>
+ <p id="ocrTarget" class="muted"></p><label>パーツ名<input id="ocrPartName" type="text" autocomplete="off"></label>
+ <div id="ocrDrop" class="ocr-drop" tabindex="0" role="region" aria-label="画像を貼り付ける場所"><strong>ここに画像を貼り付け（Ctrl＋V）</strong><p class="muted">スクリーンショット・Discordの画像コピー・ドラッグ＆ドロップ</p><label class="ocr-file-label">画像ファイルを選択<input id="ocrFile" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif"></label></div>
+ <img id="ocrPreview" alt="読み取り対象の画像" hidden>
+ <div class="toolbar"><button id="ocrScan" type="button" class="primary" disabled>画像を読み取る</button><span id="ocrStatus" class="muted" role="status"></span></div>
+ <label>読み取った文字（修正可能）<textarea id="ocrText" rows="6" placeholder="素材名 × 個数 を1行ずつ入力すると手動でも取り込めます。"></textarea></label>
+ <div class="toolbar"><button id="ocrParse" type="button">素材候補を抽出</button><button id="ocrAddRow" type="button">＋ 素材候補を追加</button></div>
+ <p id="ocrUnmatched" class="muted"></p><div id="ocrRows"></div>
+ <p class="muted">素材名と個数を必ず確認してください。未登録の素材は適用時に選択候補に追加されます。画像自体は保存されません。</p>
+ <button id="ocrApply" type="button" class="primary">確認した素材をレシピに適用</button>
+ </section><div id="editor"></div><p class="muted">隠し機能は表示切り替えです。公開リポジトリに保存したレシピはソースを調べれば誰でも閲覧できます。機密情報は登録しないでください。</p></section>
 </main><footer><span class="footer-brand">SDC</span> SHARK DOG CUSTOM <span class="footer-divider">/</span> CRAFT MATERIAL CALCULATOR</footer></body></html>
