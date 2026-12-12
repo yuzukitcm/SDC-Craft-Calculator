@@ -90,3 +90,18 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
  #viewer #totals{max-height:35vh;max-height:35dvh}
  #viewer .summary{position:static}
 }
+
+
+/* 管理者用：追加・公開ボタンをスクロール中も手元に残す。 */
+.admin-savebar{position:sticky;top:0;z-index:10;padding:12px 16px;margin:16px 0;background:#10263e;border-color:#386b99;box-shadow:0 6px 20px #0006;display:grid;gap:8px}
+.savebar-title,.savebar-buttons{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.savebar-buttons{justify-content:flex-start}
+.savebar-buttons .primary{min-width:140px}
+.admin-savebar .notice{margin:0;padding:8px 12px;white-space:pre-line}
+#draftState.dirty{color:#ffcc51;font-weight:700}
+#draftState.clean{color:#a3f7da}
+#publishInfo:empty{display:none}
+.category-editor,.recipe-editor{scroll-margin-top:220px}
+.recipe-editor .toolbar{margin:2px 0 0}
+.category-editor .bottom-add{margin-top:12px}
+@media(max-width:600px){.admin-savebar{padding:8px;gap:6px}.savebar-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.savebar-buttons button{min-width:0!important;padding:6px;font-size:12px;min-height:36px}.admin-savebar .notice{font-size:12px}.category-editor,.recipe-editor{scroll-margin-top:245px}}

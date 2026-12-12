@@ -2,7 +2,7 @@
 // 設定：GitHub Pagesの公開ブランチと入力上限。
 const BRANCH='main', MAX=999999, PREFIX='sdc-craft:'+location.pathname+':';
 const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('ja-JP');
-let data=null, baseline=null, remoteTarget=null, busy=false, totals=new Map(), inputs=[];
+let data=null, baseline=null, editTarget=null, busy=false, totals=new Map(), inputs=[];
 // 文字列はtextContentで表示し、レシピにHTMLを混入させない。
 function el(tag,cls='',text=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;}
 function btn(text,cls,fn){const e=el('button',cls,text);e.type='button';e.onclick=fn;return e;}
@@ -26,11 +26,60 @@ function sorted(map){return [...map].sort((a,b)=>a[0].localeCompare(b[0],'ja'));
 function recalc(){const r=compute(inputs);totals=r.map;$('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);$('total').textContent=fmt(r.total);const list=$('totals');list.replaceChildren();if(!totals.size)list.append(el('p','empty','作成するパーツを選択してください。'));for(const [n,a] of sorted(totals)){const row=el('div','material');row.append(el('span','',n),el('strong','',fmt(a)));list.append(row);}$('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';}
 function viewer(){const root=$('recipes');root.replaceChildren();inputs=[];if(!data.categories.length)root.append(el('p','empty','公開レシピはありません。'));for(const c of data.categories){const section=el('section','category'), grid=el('div','cards');section.append(el('h3','',c.name),grid);if(!c.recipes.length)grid.append(el('p','empty','パーツが登録されていません。'));for(const recipe of c.recipes){const card=el('article','card');card.append(el('h4','',recipe.name));if(recipe.description)card.append(el('p','muted',recipe.description));const tags=el('div','tags');for(const m of recipe.materials)tags.append(el('span','tag',m.name+' × '+fmt(m.amount)));const control=el('div','quantity'), input=el('input');Object.assign(input,{type:'number',min:'0',max:String(MAX),step:'1',inputMode:'numeric',value:'0'});input.setAttribute('aria-label',recipe.name+'の作成個数');const entry={recipe,q:0,input};function update(v,sync=true){entry.q=quantity(v);if(sync)input.value=String(entry.q);card.classList.toggle('selected',entry.q>0);minus.disabled=entry.q===0;plus.disabled=entry.q===MAX;recalc();}const minus=btn('−','',()=>update(entry.q-1)),plus=btn('+','primary',()=>update(entry.q+1));minus.setAttribute('aria-label',recipe.name+'を1個減らす');plus.setAttribute('aria-label',recipe.name+'を1個増やす');minus.disabled=true;entry.update=update;inputs.push(entry);input.oninput=()=>update(input.value,false);input.onchange=()=>update(input.value);control.append(minus,input,plus);card.append(tags,control);grid.append(card);}root.append(section);}recalc();}
 async function copy(){const text=['【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';}catch{prompt('以下をコピーしてください。',text);}}
-// 管理画面：入力欄は編集中の値を保持し、公開時に検証する。
-function field(label,value,fn,type='text'){const wrap=el('label','',label),input=el('input');input.type=type;input.value=value??'';if(type==='number'){input.min='1';input.max=String(MAX);input.step='1';input.inputMode='numeric';}input.oninput=()=>fn(input.value);wrap.append(input);return wrap;}
-function del(text,fn){return btn(text,'danger',()=>{if(!busy&&confirm(text+'しますか？')){fn();editor();}});}
-function add(text,fn){return btn(text,'',()=>{if(!busy){fn();editor();}});}
-function editor(){const root=$('editor');root.replaceChildren();for(const id of ['addCategory','publish','export'])$(id).disabled=!data||busy;if(!data)return;for(const [ci,c] of data.categories.entries()){const box=el('section','category-editor');box.append(field('カテゴリ名',c.name,v=>c.name=v));const bar=el('div','toolbar');bar.append(add('＋ パーツ追加',()=>c.recipes.push({name:'新しいパーツ',description:'',materials:[{name:'',amount:1}]})),del('カテゴリ削除',()=>data.categories.splice(ci,1)));box.append(bar);for(const [ri,r] of c.recipes.entries()){const rb=el('section','recipe-editor');rb.append(field('パーツ名',r.name,v=>r.name=v),field('説明（任意）',r.description,v=>r.description=v));for(const [mi,m] of r.materials.entries()){const row=el('div','material-editor');row.append(field('素材名',m.name,v=>m.name=v),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1)));rb.append(row);}const b=el('div','toolbar');b.append(add('＋ 素材追加',()=>r.materials.push({name:'',amount:1})),del('パーツ削除',()=>c.recipes.splice(ri,1)));rb.append(b);box.append(rb);}root.append(box);}}
+// 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
+const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
+const currentTarget=()=>($('owner').value.trim()+'/'+$('repo').value.trim()).toLowerCase();
+const draftKey=t=>'draft:'+t;
+const dirty=()=>Boolean(data&&snapshot(data)!==baseline);
+function draftState(){
+ const e=$('draftState'); if(!e)return;
+ e.className='muted '+(dirty()?'dirty':'clean');
+ e.textContent=!data?'未取得':dirty()?'未公開の変更あり':'保存済みデータ';
+}
+function rememberDraft(){
+ draftState();
+ if(!data||!editTarget||!baseline)return;
+ try{
+  if(dirty())localStorage.setItem(PREFIX+draftKey(editTarget),JSON.stringify({target:editTarget,base:baseline,data,at:Date.now()}));
+  else localStorage.removeItem(PREFIX+draftKey(editTarget));
+ }catch{ $('draftState').textContent='下書きを保存できません。JSONを書き出してください。';$('draftState').className='muted dirty'; }
+}
+function readDraft(t){
+ try{const d=JSON.parse(storageGet(draftKey(t))||'null');return d&&d.target===t&&typeof d.base==='string'&&Array.isArray(d.data?.categories)?d:null;}catch{return null;}
+}
+function field(label,value,fn,type='text'){
+ const wrap=el('label','',label),input=el('input');input.type=type;input.value=value??'';
+ if(type==='number'){input.min='1';input.max=String(MAX);input.step='1';input.inputMode='numeric';}
+ input.oninput=()=>{fn(input.value);rememberDraft();};
+ wrap.append(input);return wrap;
+}
+function change(fn,selector){if(busy)return;fn();rememberDraft();editor();if(selector){const item=document.querySelector(selector);if(item){item.scrollIntoView({block:'nearest'});item.querySelector('input')?.focus({preventScroll:true});}}}
+function del(text,fn){return btn(text,'danger',()=>{if(!busy&&confirm(text+'しますか？'))change(fn);});}
+function add(text,fn,selector){return btn(text,'',()=>change(fn,selector));}
+function newRecipe(){return {name:'新しいパーツ',description:'',materials:[{name:'',amount:1}]};}
+function editor(){
+ const root=$('editor');root.replaceChildren();
+ for(const id of ['addCategory','publish','export'])$(id).disabled=!data||busy;
+ $('checkPages').disabled=!baseline||busy;draftState();if(!data)return;
+ for(const [ci,c] of data.categories.entries()){
+  const box=el('section','category-editor');box.id='category-'+ci;
+  box.append(field('カテゴリ名',c.name,v=>c.name=v));
+  const bar=el('div','toolbar');
+  const addPart=()=>add('＋ パーツ追加',()=>c.recipes.push(newRecipe()),'#category-'+ci+' .recipe-editor:last-of-type');
+  bar.append(addPart(),del('カテゴリ削除',()=>data.categories.splice(ci,1)));box.append(bar);
+  for(const [ri,r] of c.recipes.entries()){
+   const rb=el('section','recipe-editor');rb.id='recipe-'+ci+'-'+ri;
+   rb.append(field('パーツ名',r.name,v=>r.name=v),field('説明（任意）',r.description,v=>r.description=v));
+   for(const [mi,m] of r.materials.entries()){
+    const row=el('div','material-editor');row.append(field('素材名',m.name,v=>m.name=v),field('必要数',m.amount,v=>m.amount=v,'number'),del('削除',()=>r.materials.splice(mi,1)));rb.append(row);
+   }
+   const b=el('div','toolbar');
+   b.append(add('＋ 素材追加',()=>r.materials.push({name:'',amount:1}),'#recipe-'+ci+'-'+ri+' .material-editor:last-of-type'),add('パーツを複製',()=>{const clone=JSON.parse(JSON.stringify(r));clone.name=r.name+'（コピー）';c.recipes.splice(ri+1,0,clone);},'#recipe-'+ci+'-'+(ri+1)),del('パーツ削除',()=>c.recipes.splice(ri,1)));
+   rb.append(b);box.append(rb);
+  }
+  const bottom=el('div','bottom-add');bottom.append(addPart());box.append(bottom);root.append(box);
+ }
+}
 // トークンはブラウザ内にのみ保存し、GitHub公式API以外に送らない。
 // #admin を知られても、有効な書き込みトークンなしに公開保存はできない。
 function config(){const token=$('token').value.trim(),owner=$('owner').value.trim(),repo=$('repo').value.trim();if(!token)throw Error('GitHubトークンを入力してください。');if(!/^[a-zA-Z0-9-]+$/.test(owner)||!/^[a-zA-Z0-9._-]+$/.test(repo)||['.','..'].includes(repo))throw Error('owner・repoを正しく入力してください。');const target=(owner+'/'+repo).toLowerCase();return {token,owner,repo,target,url:'https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/contents/recipes.json'};}
@@ -40,15 +89,92 @@ async function request(c,method='GET',body){const headers={Accept:'application/v
 function encode(s){const bytes=new TextEncoder().encode(s);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary);}
 function decode(s){return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));}
 async function remote(c){const f=await request(c);if(f.type!=='file'||!f.sha||f.encoding!=='base64'||!f.content)throw Error('GitHub上のJSONを取得できません。ファイル形式・サイズを確認してください。');return {sha:f.sha,data:validate(JSON.parse(decode(f.content)))};}
-// 通信中は操作をロックして二重保存を防止。
-async function exclusive(fn){if(busy)return;busy=true;for(const x of $('admin').querySelectorAll('input,button'))x.disabled=true;try{await fn();}catch(e){status(e.message||'処理に失敗しました。','error');}finally{busy=false;for(const x of $('admin').querySelectorAll('input,button'))x.disabled=false;editor();}}
-async function latest(){if(busy)return;if(data&&snapshot(data)!==baseline&&!confirm('未保存の編集が失われます。最新データを取得しますか？'))return;await exclusive(async()=>{const c=config();status('最新レシピを取得しています…');const r=await remote(c);data=r.data;baseline=snapshot(data);remoteTarget=c.target;notice('load','');status('最新レシピを取得しました。','success');});}
-async function publish(){if(busy||!data)return;let c,clean;try{c=config();clean=validate(data);if(remoteTarget!==c.target)throw Error('初回、または保存先変更後は先に「GitHubから最新レシピを取得」を押してください。');}catch(e){status(e.message,'error');return;}if(!confirm('公開先：'+c.owner+'/'+c.repo+' / '+BRANCH+'\n全利用者向けにレシピを公開しますか？'))return;await exclusive(async()=>{status('現在のファイルを確認しています…');const r=await remote(c);if(snapshot(r.data)!==baseline)throw Error('他の更新が見つかりました。JSONを書き出してから最新レシピを取得し、再編集してください。');const json=JSON.stringify(clean,null,2)+'\n';if(new TextEncoder().encode(json).length>1000000)throw Error('JSONは1MB以下にしてください。');status('GitHubに公開しています…');await request(c,'PUT',{message:'クラフトレシピを更新',content:encode(json),sha:r.sha,branch:BRANCH});data=clean;baseline=snapshot(clean);status('公開しました。反映まで1〜2分かかります（目安）。','success');});}
-function exportJSON(){try{const json=JSON.stringify(validate(data),null,2)+'\n',url=URL.createObjectURL(new Blob([json],{type:'application/json;charset=utf-8'})),a=el('a');a.href=url;a.download='recipes.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status('JSONを書き出しました。','success');}catch(e){status(e.message,'error');}}
-function admin(){// PagesのURLからowner・repoを推定。保存済み設定を優先。
- const host=location.hostname.endsWith('.github.io')?location.hostname.slice(0,-10):'',repo=location.pathname.split('/').filter(Boolean)[0]|| (host?host+'.github.io':'');
- for(const [id,def] of [['token',''],['owner',host],['repo',repo]]){$(id).value=storageGet(id)||def;$(id).oninput=()=>storageSet(id,$(id).value.trim());}
+// 通信中は二重保存を防止。失敗しても編集・下書きは保持する。
+async function exclusive(fn){
+ if(busy)return;busy=true;for(const x of $('admin').querySelectorAll('input,button'))x.disabled=true;
+ try{await fn();}catch(e){status(e.message||'処理に失敗しました。','error');}
+ finally{busy=false;for(const x of $('admin').querySelectorAll('input,button'))x.disabled=false;editor();}
+}
+function adopt(remoteData,target){data=remoteData;baseline=snapshot(data);editTarget=target;rememberDraft();notice('load','');}
+async function latest(auto=false){
+ if(busy)return;
+ if(!auto&&dirty()&&!confirm('未公開の下書きを破棄して、GitHubの最新レシピを取得しますか？'))return;
+ await exclusive(async()=>{
+  const c=config();status('GitHubの最新レシピを取得しています…');
+  const r=await remote(c), now=snapshot(r.data);
+  if(auto){
+   const draft=readDraft(c.target);
+   if(draft){
+    data=draft.data;baseline=draft.base;editTarget=c.target;
+    let same=false;try{same=snapshot(validate(data))===now;}catch{}
+    if(same){adopt(r.data,c.target);status('最新レシピを取得しました。下書きの内容は公開済みです。','success');return;}
+    if(draft.base!==now){status('下書きを復元しました。ただしGitHubにも別の変更があります。上書き防止のため公開できません。JSONを書き出してから最新レシピを取得してください。','error');return;}
+    rememberDraft();status('最新レシピに対する未公開の下書きを復元しました。続けて編集・公開できます。','success');return;
+   }
+  }
+  const oldTarget=editTarget;
+  adopt(r.data,c.target);
+  if(!auto&&oldTarget&&oldTarget!==c.target){/* 別リポジトリの下書きは保持 */ }
+  status('GitHubの最新レシピを取得しました。続けて追加・編集できます。','success');
+ });
+}
+// 公開先のPagesとGitHubの保存結果を区別して表示する。
+async function checkPublished(base=baseline,target=editTarget){
+ const info=$('publishInfo');
+ if(!base||target!==siteTarget()){info.textContent='このPagesサイトと保存先が異なるため、公開反映の比較はできません。';return;}
+ info.textContent='公開サイトへの反映を確認しています…';
+ try{
+  const page=await load();
+  info.textContent=snapshot(page)===base?'公開サイト反映済み：利用者がページを開き直すと最新の内容が表示されます。':'GitHub保存済みデータと公開サイトがまだ一致していません。Pagesの再公開をお待ちいただくか、後で「公開反映を確認」を押してください。';
+ }catch{info.textContent='公開サイトの確認に失敗しました。GitHubへの保存結果とは別です。';}
+}
+async function publish(){
+ if(busy||!data)return;
+ let c,clean;
+ try{
+  c=config();clean=validate(data);
+  if(editTarget!==c.target)throw Error('保存先が変わっています。先にGitHubから最新レシピを取得してください。');
+ }catch(e){status(e.message,'error');return;}
+ if(!confirm('公開先：'+c.owner+'/'+c.repo+' / '+BRANCH+'\n全利用者向けにレシピを公開しますか？'))return;
+ await exclusive(async()=>{
+  status('現在のファイルを確認しています…');$('publishInfo').textContent='';
+  const r=await remote(c), wanted=snapshot(clean), actual=snapshot(r.data);
+  if(actual===wanted){adopt(r.data,c.target);status('変更内容はすでにGitHubに保存されています。','success');await checkPublished();return;}
+  if(actual!==baseline)throw Error('GitHubに別の更新があります。下書きは保持されています。JSONを書き出してから最新レシピを取得し、必要な変更を追加してください。');
+  const json=JSON.stringify(clean,null,2)+'\n';
+  if(new TextEncoder().encode(json).length>1000000)throw Error('JSONは1MB以下にしてください。');
+  status('GitHubに公開しています…');
+  const saved=await request(c,'PUT',{message:'クラフトレシピを更新',content:encode(json),sha:r.sha,branch:BRANCH});
+  adopt(clean,c.target);
+  const stamp=new Date().toLocaleString('ja-JP',{hour12:false});
+  const commit=String(saved?.commit?.sha||'').slice(0,7);
+  status('GitHubに保存しました。 '+stamp+(commit?' / '+commit:'')+'\n続けて追加・保存できます。','success');
+  await checkPublished();
+ });
+}
+function exportJSON(){
+ try{
+  // 編集途中の空欄も含めて復旧用に書き出せる。
+  let clean;try{clean=validate(data);}catch{clean=data;}
+  const json=JSON.stringify(clean,null,2)+'\n',url=URL.createObjectURL(new Blob([json],{type:'application/json;charset=utf-8'})),a=el('a');
+  a.href=url;a.download='recipes.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status('編集中のレシピをJSONに書き出しました。','success');
+ }catch(e){status(e.message,'error');}
+}
+function admin(){
+ const host=location.hostname.endsWith('.github.io')?location.hostname.slice(0,-10):'',repo=location.pathname.split('/').filter(Boolean)[0]||(host?host+'.github.io':'');
+ for(const [id,def] of [['token',''],['owner',host],['repo',repo]]){
+  $(id).value=storageGet(id)||def;$(id).oninput=()=>storageSet(id,$(id).value.trim());
+ }
+ editTarget=siteTarget()||currentTarget();
+ const draft=readDraft(currentTarget());
+ if(draft){data=draft.data;baseline=draft.base;editTarget=draft.target;status('未公開の下書きを復元しました。','success');}
  $('deleteToken').onclick=()=>{if(confirm('ブラウザからトークンを削除しますか？')){$('token').value='';if(storageSet('token',''))status('ブラウザからトークンを削除しました。GitHub側では失効していません。','success');}};
- $('latest').onclick=latest;$('publish').onclick=publish;$('export').onclick=exportJSON;$('addCategory').onclick=()=>{if(!busy&&data){data.categories.push({name:'新しいカテゴリ',recipes:[]});editor();}};editor();}
+ $('latest').onclick=()=>latest(false);$('publish').onclick=publish;$('export').onclick=exportJSON;
+ $('checkPages').onclick=()=>checkPublished();
+ $('addCategory').onclick=()=>{if(!busy&&data)change(()=>data.categories.push({name:'新しいカテゴリ',recipes:[]}),'#category-'+data.categories.length);};
+ editor();
+ if($('token').value.trim())latest(true);
+}
 async function init(){const isAdmin=location.hash==='#admin';try{data=await load();baseline=snapshot(data);notice('load','');}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else if(data){$('viewer').hidden=false;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}}
 window.addEventListener('hashchange',()=>location.reload());init();
