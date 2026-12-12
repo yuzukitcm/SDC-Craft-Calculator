@@ -105,3 +105,12 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 .recipe-editor .toolbar{margin:2px 0 0}
 .category-editor .bottom-add{margin-top:12px}
 @media(max-width:600px){.admin-savebar{padding:8px;gap:6px}.savebar-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.savebar-buttons button{min-width:0!important;padding:6px;font-size:12px;min-height:36px}.admin-savebar .notice{font-size:12px}.category-editor,.recipe-editor{scroll-margin-top:245px}}
+
+
+/* ブラウザ標準confirmを使わず、サイト内で公開確認を行う。 */
+.save-confirm{background:#102c49;border:1px solid #519be8;border-radius:8px;padding:10px 12px;display:grid;gap:8px}
+.save-confirm strong{color:var(--ice)}
+#status.success{font-weight:700}
+#status.error{font-weight:700}
+#publishInfo.pending{color:var(--gold)}
+#publishInfo.confirmed{color:#a3f7da}
