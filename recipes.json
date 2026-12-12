@@ -1,0 +1,11 @@
+{
+  "categories": [
+    {
+      "name": "基本パーツ（サンプル）",
+      "recipes": [
+        {"name": "金属パーツ", "description": "クラフト用の基本部品", "materials": [{"name": "鉄", "amount": 5}, {"name": "銅", "amount": 2}]},
+        {"name": "電子パーツ", "description": "電子機器用の部品", "materials": [{"name": "銅", "amount": 3}, {"name": "プラスチック", "amount": 4}]}
+      ]
+    }
+  ]
+}
