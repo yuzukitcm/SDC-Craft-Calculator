@@ -217,3 +217,18 @@ body{background:radial-gradient(ellipse at 80% 0,#12365d 0,#08182b 40%,var(--bg)
 #admin .material-select:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
 #admin .material-select:disabled{opacity:.6}
 @media(max-width:600px){#admin .material-select{font-size:16px}}
+
+
+/* 任意のパーツ強調：ゴールドは登録時の強調、水色は作成個数の選択状態。 */
+#viewer .card .part-title{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.part-title-name{min-width:0;overflow-wrap:anywhere}
+#viewer .card.featured-part{border:2px solid #d3ab56;background:linear-gradient(135deg,#322b24,#14263a 72%);box-shadow:inset 0 0 0 1px #a67c3829}
+#viewer .card.featured-part .part-title-name{color:#ffe2a4}
+.featured-tag{font-size:11px;line-height:1.4;font-weight:800;color:#ffdc91;background:#45361f;border:1px solid #b18a46;border-radius:5px;padding:3px 6px;white-space:nowrap;flex:none}
+#viewer .card.featured-part.selected{border-color:#d3ab56;background:var(--selected);box-shadow:inset 4px 0 #53c1ff,0 0 0 1px #53c1ff}
+#viewer.hidden-mode .card.featured-part.selected{box-shadow:inset 4px 0 #b4a2d5,0 0 0 1px #b4a2d5}
+#admin .highlight-setting{display:flex;align-items:center;gap:9px;padding:9px 10px;background:#17283a;border:1px solid #39516a;border-radius:7px;cursor:pointer}
+#admin .highlight-setting input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:#e6b95d}
+#admin .highlight-setting-label{font-size:13px;font-weight:700;color:#e3c58b}
+#admin .recipe-editor.featured-editor{border-color:#d3ab56}
+#admin .featured-editor .highlight-setting{border-color:#b18a46;background:#332b21}
