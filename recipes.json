@@ -970,6 +970,25 @@
               "amount": 20
             }
           ]
+        },
+        {
+          "name": "手錠",
+          "description": "",
+          "labor": 20,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 25
+            },
+            {
+              "name": "鉄",
+              "amount": 15
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 20
+            }
+          ]
         }
       ]
     }
