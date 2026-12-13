@@ -1092,3 +1092,7 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode #stockReverse .stock-part-results{display:grid;gap:8px;max-height:min(46vh,360px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
 #viewer.hidden-mode #stockReverse .stock-part-items{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));}
 #viewer.hidden-mode #stockReverse .stock-part-no-results{margin:4px 3px 7px;}
+
+#viewer.hidden-mode :is(.craft-intermediates,.stock-pro-intermediates) li:has(.craft-alt-note){flex-wrap:wrap;}
+#viewer.hidden-mode .craft-alt-note{flex:0 0 100%;display:grid;gap:2px;padding:6px 8px;margin:0 0 5px;border-left:3px solid #82cbbd;border-radius:5px;background:#29373a;color:#e7f1ef;font-size:.8rem;overflow-wrap:anywhere;}
+#viewer.hidden-mode .craft-alt-note b{color:#a4e0d3;font-size:.73rem;}
