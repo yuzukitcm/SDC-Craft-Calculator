@@ -364,7 +364,12 @@ function renderStockReverse(root,categories){
  const recipeIndex=stockRecipeIndex(categories.filter(category=>category.name==='中間素材'));
  card.id='stockReverse';
  const field=el('label','stock-reverse-select','逆算するパーツ');field.append(select);
- const goalField=el('label','stock-reverse-select','作りたい個数（任意）');goalField.append(goal);
+ const goalField=el('div','stock-reverse-select'),goalLabel=el('label','','作りたい個数（任意）'),goalRow=el('div','stock-pro-goal-row');
+ goal.id='stockReverseGoal';goalLabel.htmlFor=goal.id;
+ const resetGoal=btn('個数をリセット','subtle-button',()=>{
+  goal.value='';goal.oninput();goal.focus({preventScroll:true});
+ });
+ goalRow.append(goal,resetGoal);goalField.append(goalLabel,goalRow);
  Object.assign(goal,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:12,placeholder:'未入力なら次の1個',value:stockReverse.goal});
  Object.assign(fallback,{readOnly:true,rows:4,hidden:true});fallback.setAttribute('aria-label','コピー用の必要素材');
  const entries=new Map(),placeholder=el('option','','パーツを選択');placeholder.value='';select.append(placeholder);
@@ -401,6 +406,7 @@ function renderStockReverse(root,categories){
   for(const [name,input] of fields)input.setAttribute('aria-invalid',String(stockAmount(stockReverse.stock.get(name))===null));
   const summary=stockCraftLimit(expanded.raw,stockReverse.stock);
   latest=summary;
+  resetGoal.disabled=!goal.value;
   const rawGoal=goal.value.trim(),target=rawGoal?stockAmount(rawGoal):null;
   const badGoal=Boolean(rawGoal)&&(target===null||target<1n||target>BigInt(MAX));
   goal.setAttribute('aria-invalid',String(badGoal));
@@ -421,7 +427,7 @@ function renderStockReverse(root,categories){
  function renderFields(){
   const recipe=entries.get(select.value);list.replaceChildren();shortages.replaceChildren();steps.replaceChildren();stepsTitle.hidden=steps.hidden=true;warning.textContent='';result.textContent='';next.textContent='';status.textContent='';fallback.hidden=true;
   latest=null;lines=[];builds=[];apply.disabled=true;apply.textContent='最大数をクラフトに反映';copyButton.disabled=true;reset.disabled=!recipe;goal.disabled=!recipe;goal.removeAttribute('aria-invalid');
-  goal.oninput=goal.onchange=null;
+  resetGoal.disabled=true;goal.oninput=goal.onchange=null;
   if(!recipe){result.textContent=entries.size?'パーツを選ぶと素材の入力欄が出ます。':'逆算できるレシピがありません。';return;}
   const expanded=stockExpansion(recipe,recipeIndex),fields=new Map();
   for(const [name,required] of sorted(expanded.raw)){
