@@ -768,3 +768,50 @@ body:has(#viewer:not([hidden])) footer .footer-emblem{width:24px;height:24px}
 #stockReverse .stock-reverse-field small{display:block;}
 #stockReverse .stock-reverse-result{color:#ffd47a;font-size:1.2rem;font-weight:700;}
 #stockReverse [aria-invalid=true]{outline:2px solid #ff9393;}
+
+/* The grayscale workspace is exclusive to the unlocked craft view. */
+body:has(#viewer.hidden-mode:not([hidden])){
+ --bg:#171819;--panel:#2b2d30;--edge:#55595e;--text:#f2f3f4;--muted:#c0c4c8;--ice:#ecedef;--blue:#afb4ba;--selected:#3a3d42;
+ background:radial-gradient(ellipse at 80% 0,#343638 0,#232527 40%,#171819 82%);
+}
+body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero{background:#242628;border-color:#696d72;}
+body:has(#viewer.hidden-mode:not([hidden])) .hero-art{background-image:linear-gradient(90deg,#242628 0%,transparent 24%),url("sdc-mascots.webp");}
+body:has(#viewer.hidden-mode:not([hidden])) .hero-description,
+body:has(#viewer.hidden-mode:not([hidden])) footer{color:#c5c8cb;}
+body:has(#viewer.hidden-mode:not([hidden])) footer{background:#202224;border-color:#4a4d52;}
+body:has(#viewer.hidden-mode:not([hidden])) #publicTabs :is(button,.calculator-switch),
+#viewer.hidden-mode :is(.compact-viewer-nav,button,input,.tag,.stat,.material,.category-tab-count,.mobile-summary-bar){
+ background:#2b2e31;color:#f2f3f4;border-color:#5c6065;
+}
+body:has(#viewer.hidden-mode:not([hidden])) #publicTabs button[aria-pressed=true],
+#viewer.hidden-mode :is(.hidden-workspace-actions,.category-nav,.compact-viewer-nav,.extra-tabs) button[aria-pressed=true],
+#viewer.hidden-mode :is(button.primary,#selectedOnly[aria-pressed=true]){
+ background:#d4d6d8;color:#202224;border-color:#e0e2e4;
+}
+body:has(#viewer.hidden-mode:not([hidden])) #publicTabs .calculator-switch{box-shadow:none;}
+#viewer.hidden-mode #recipes .category{--category-accent:#bdc1c5;background:#202224;border-color:#53575c;}
+#viewer.hidden-mode #recipes .category h3.category-heading{background:#36393d;border-left-color:#b8bdc3;color:#f0f1f2;}
+#viewer.hidden-mode :is(.category-part-count,.quantity-label,.tag-name,.tag-amount,.category-tab,.material strong){color:#e1e3e5;}
+#viewer.hidden-mode .category-tab{--category-accent:#a6abb1;}
+#viewer.hidden-mode .card:not(.featured-part){background:#2c2f33;border-color:#53575c;}
+#viewer.hidden-mode .card.selected:not(.featured-part){background:#3d4045;border-color:#c1c5c9;box-shadow:inset 3px 0 #c1c5c9;}
+#viewer.hidden-mode :is(.extra-access,.material-name,.mini-stats,.viewer-tools){border-color:#55595e;}
+#viewer.hidden-mode #materialSummary{background:#2b2d30;border-color:#61656a;}
+#viewer.hidden-mode :is(.stock-reverse-result,.weight-total strong){color:#ffd991;}
+#viewer.hidden-mode #stockReverse select{background:#252729;border-color:#62666c;color:#f2f3f4;min-height:42px;}
+#viewer.hidden-mode #stockReverse input[aria-invalid=true]{outline-color:#ff9393;}
+#viewer.hidden-mode :is(select,input,button):focus-visible{outline:2px solid #f4f5f6;outline-offset:2px;}
+#viewer.hidden-mode .hidden-workspace-nav{display:flex;align-items:center;justify-content:space-between;flex:none;gap:8px 16px;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1px solid #606469;border-radius:10px;background:#292b2e;}
+#viewer.hidden-mode .hidden-workspace-label{font-size:15px;font-weight:850;letter-spacing:.05em;}
+#viewer.hidden-mode .hidden-workspace-actions{display:flex;flex-wrap:wrap;gap:6px;}
+#viewer.hidden-mode .hidden-workspace-actions button{min-height:38px;padding:5px 15px;}
+#viewer.hidden-mode #hiddenToolsPanel{flex:1;min-height:0;overflow:auto;scrollbar-color:#777b80 #2b2d30;padding:0 2px 8px;}
+#viewer.hidden-mode .hidden-tools-heading{margin:0 0 10px;}
+#viewer.hidden-mode .hidden-tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start;max-width:900px;}
+#viewer.hidden-mode #stockReverse{margin:0;padding:clamp(12px,2vw,22px);background:#2b2d30;border-color:#62666c;}
+#viewer.hidden-mode #stockReverse h3{font-size:19px;}
+@media(max-width:480px){
+ #viewer.hidden-mode .hidden-workspace-nav{display:grid;grid-template-columns:minmax(0,1fr);}
+ #viewer.hidden-mode .hidden-workspace-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+ #viewer.hidden-mode #hiddenToolsPanel{overflow:visible;}
+}
