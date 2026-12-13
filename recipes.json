@@ -618,8 +618,7 @@
               "name": "ゴム",
               "amount": 5
             }
-          ],
-          "labor": 10
+          ]
         },
         {
           "name": "鉄パイプ",
@@ -633,8 +632,7 @@
               "name": "金属スクラップ",
               "amount": 10
             }
-          ],
-          "labor": 10
+          ]
         },
         {
           "name": "鋳造スチール",
@@ -661,6 +659,16 @@
           ]
         },
         {
+          "name": "精製鉄",
+          "description": "",
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 10
+            }
+          ]
+        },
+        {
           "name": "カーボンファイバー",
           "description": "",
           "materials": [
@@ -671,16 +679,6 @@
             {
               "name": "炭素",
               "amount": 5
-            }
-          ]
-        },
-        {
-          "name": "精製鉄",
-          "description": "",
-          "materials": [
-            {
-              "name": "鉄",
-              "amount": 10
             }
           ]
         }
