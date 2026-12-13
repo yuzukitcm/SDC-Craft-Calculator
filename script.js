@@ -187,7 +187,7 @@ function compute(entries,weights={},source=null){
   merge(map,expanded.raw,qty);merge(intermediates,expanded.intermediates,qty);
   for(const name of expanded.warnings)warnings.add(name);
  }
- for(const [name,amount] of map){const g=Object.hasOwn(weights,name)?weightGrams(weights[name]):null;if(g===null)missing.push(name);else grams+=g*amount;}
+ if(weights!==null)for(const [name,amount] of map){const g=Object.hasOwn(weights,name)?weightGrams(weights[name]):null;if(g===null)missing.push(name);else grams+=g*amount;}
  return {map,count,grams,missing,intermediates,warnings};
 }
 function sorted(map){return [...map].sort((a,b)=>a[0].localeCompare(b[0],'ja'));}
@@ -293,7 +293,7 @@ function initMaterialFit(){
  if(document.fonts?.ready)document.fonts.ready.then(scheduleMaterialFit);
 }
 function recalc(){
- const hidden=activeMode==='hidden',r=compute(inputs,data?.materialWeights,hidden?data:null);totals=r.map;
+ const hidden=activeMode==='hidden',r=compute(inputs,hidden?null:data?.materialWeights,hidden?data:null);totals=r.map;
  $('summaryTitle').textContent=hidden?'必要な原材料の合計':'必要素材の合計';
  $('craftIntermediates').hidden=!r.intermediates.size;
  $('craftIntermediatesLabel').textContent='作る中間素材（'+fmt(r.intermediates.size)+'種類）';
@@ -303,8 +303,12 @@ function recalc(){
  }
  const warning=$('craftExpansionWarning');warning.hidden=!r.warnings.size;warning.textContent=expansionWarning(r.warnings);
  $('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);$('compactMaterialCount').textContent=fmt(totals.size);
- $('total').textContent=r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ 未設定':'未設定'):formatKg(r.grams);
- $('weightNote').textContent=r.missing.length?'重量未設定：'+r.missing.join('、'):'素材をすべて持つための重量';
+ $('craftWeight').hidden=$('mobileWeight').hidden=hidden;
+ if(!hidden){
+  $('total').textContent=r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ 未設定':'未設定'):formatKg(r.grams);
+  $('weightNote').textContent=r.missing.length?'重量未設定：'+r.missing.join('、'):'素材をすべて持つための重量';
+  $('mobileWeight').textContent='必要空き重量：'+$('total').textContent;
+ }
  renderCraftLabor(r.count>0n);
  const list=$('totals');list.replaceChildren();
  if(!totals.size)list.append(el('p','empty','作成するパーツを選択してください。'));
@@ -312,7 +316,7 @@ function recalc(){
   const row=el('div','material');const amount=el('strong','',fmt(a));row.append(el('span','material-name',n),amount);list.append(row);
  }
  $('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';
- $('mobileCount').textContent=fmt(r.count)+' 個選択中';$('mobileWeight').textContent='必要空き重量：'+$('total').textContent;$('mobileSummaryBar').hidden=isHiddenToolsView()||r.count===0n;
+ $('mobileCount').textContent=fmt(r.count)+' 個選択中';$('mobileSummaryBar').hidden=isHiddenToolsView()||r.count===0n;
  updateViewerFilters();scheduleMaterialFit();
 }
 // 黒市民向け：同じ名前の必要素材を合算して、在庫の最小商を求める。
@@ -793,7 +797,16 @@ function initExtra(){
  modeButtons();
 }
 function laborCopyLines(){const plan=selectedLabor(inputs,data);return [laborLabel+'：'+formatLabor(plan),'労働力ポーション（500回復／本）：'+formatPotions(plan)];}
-async function copy(){const r=compute(inputs,data?.materialWeights,activeMode==='hidden'?data:null);const text=[activeMode==='hidden'?'【黒市民専用・必要な原材料の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),...(r.intermediates.size?['【作る中間素材】',...sorted(r.intermediates).map(([n,a])=>n+' × '+fmt(a))]:[]),...(r.warnings.size?[expansionWarning(r.warnings)]:[]),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams)),...(activeMode==='hidden'?laborCopyLines():[])].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
+function craftCopyText(entries,doc,hidden){
+ const r=compute(entries,hidden?null:doc?.materialWeights,hidden?doc:null);
+ const lines=[hidden?'【黒市民専用・必要な原材料の合計】':'【必要素材の合計】',...sorted(r.map).map(([n,a])=>n+' × '+fmt(a))];
+ if(r.intermediates.size)lines.push('【作る中間素材】',...sorted(r.intermediates).map(([n,a])=>n+' × '+fmt(a)));
+ if(r.warnings.size)lines.push(expansionWarning(r.warnings));
+ if(hidden)lines.push(...laborCopyLines());
+ else lines.push('必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams)));
+ return lines.join('\n');
+}
+async function copy(){const text=craftCopyText(inputs,data,activeMode==='hidden');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
 // 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
 const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
 const currentTarget=()=>($('owner').value.trim()+'/'+$('repo').value.trim()).toLowerCase();
