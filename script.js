@@ -308,11 +308,60 @@ function stockCraftLimit(needs,stock){
 function stockMissing(rows,target){
  return rows.map(row=>({...row,missing:row.required*target-row.have})).filter(row=>row.missing>0n);
 }
+// Expand finished parts all the way to raw materials. Intermediate stock is not assumed.
+function stockMaterials(recipe){
+ const result=new Map();
+ for(const {name,amount} of recipe.materials)result.set(name,(result.get(name)||0n)+BigInt(amount));
+ return result;
+}
+function stockRecipeIndex(categories){
+ const rows=new Map(),ambiguous=new Set();
+ for(const category of categories)for(const recipe of category.recipes){
+  const materials=stockMaterials(recipe),signature=JSON.stringify([...materials].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([name,n])=>[name,String(n)]));
+  const existing=rows.get(recipe.name);
+  if(existing&&existing.signature!==signature){ambiguous.add(recipe.name);continue;}
+  rows.set(recipe.name,{materials,signature});
+ }
+ for(const name of ambiguous)rows.delete(name);
+ return {rows,ambiguous};
+}
+function stockExpansion(recipe,index){
+ const direct=stockMaterials(recipe),blocked=new Set(index.ambiguous),visited=new Set(),path=[];
+ function scan(name){
+  if(blocked.has(name))return;
+  if(name===recipe.name){blocked.add(name);return;}
+  const i=path.indexOf(name);
+  if(i>=0){for(const n of path.slice(i))blocked.add(n);return;}
+  if(visited.has(name)||!index.rows.has(name))return;
+  path.push(name);
+  for(const n of index.rows.get(name).materials.keys())scan(n);
+  path.pop();visited.add(name);
+ }
+ for(const n of direct.keys())scan(n);
+ const warnings=new Set(),memo=new Map();
+ function accumulate(dest,source,factor){for(const [n,q] of source)dest.set(n,(dest.get(n)||0n)+q*factor);}
+ function expand(name){
+  if(memo.has(name))return memo.get(name);
+  const row=index.rows.get(name);
+  if(blocked.has(name))warnings.add(name);
+  if(!row||blocked.has(name))return {raw:new Map([[name,1n]]),intermediates:new Map()};
+  const result={raw:new Map(),intermediates:new Map()};
+  for(const [n,q] of row.materials){
+   const child=expand(n);accumulate(result.raw,child.raw,q);accumulate(result.intermediates,child.intermediates,q);
+  }
+  result.intermediates.set(name,1n);memo.set(name,result);return result;
+ }
+ const raw=new Map(),intermediates=new Map();
+ for(const [n,q] of direct){const child=expand(n);accumulate(raw,child.raw,q);accumulate(intermediates,child.intermediates,q);}
+ return {raw,intermediates,warnings};
+}
 function renderStockReverse(root,categories){
  if(activeMode!=='hidden'||!extraUnlocked)return;
  const card=el('article','panel stock-reverse'),form=el('div','stock-pro-form'),overview=el('div','stock-pro-overview');
  const list=el('div','stock-reverse-fields'),result=el('p','stock-reverse-result'),next=el('p','stock-pro-next'),shortages=el('ul','stock-pro-shortages');
  const select=el('select'),goal=el('input'),status=el('p','muted stock-pro-status'),fallback=el('textarea','stock-pro-copy');
+ const stepsTitle=el('p','stock-pro-steps-title','作る中間素材'),steps=el('ul','stock-pro-shortages stock-pro-intermediates'),warning=el('p','muted stock-pro-warning');
+ const recipeIndex=stockRecipeIndex(categories);
  card.id='stockReverse';
  const field=el('label','stock-reverse-select','逆算するパーツ');field.append(select);
  const goalField=el('label','stock-reverse-select','作りたい個数（任意）');goalField.append(goal);
@@ -330,11 +379,11 @@ function renderStockReverse(root,categories){
  }
  select.disabled=!entries.size;select.value=entries.has(stockReverse.selected)?stockReverse.selected:'';
  result.setAttribute('role','status');status.setAttribute('role','status');
- let latest=null,lines=[];
- const copyButton=btn('不足素材をコピー','',async()=>{
-  const recipe=entries.get(select.value);if(!recipe||!lines.length)return;
-  const value=[recipe.name+'：'+next.textContent,...lines.map(row=>row.name+' × '+fmt(row.missing))].join('\n');
-  try{await navigator.clipboard.writeText(value);status.textContent='不足素材をコピーしました。';}
+ let latest=null,lines=[],builds=[];
+ const copyButton=btn('クラフト内訳をコピー','',async()=>{
+  const recipe=entries.get(select.value);if(!recipe||(!lines.length&&!builds.length))return;
+  const value=[recipe.name+'：'+next.textContent,...(builds.length?['【作る中間素材】',...builds.map(([name,n])=>name+' × '+fmt(n))]:[]),...(lines.length?['【追加で集める素材】',...lines.map(row=>row.name+' × '+fmt(row.missing))]:[]),...(warning.textContent?[warning.textContent]:[])].join('\n');
+  try{await navigator.clipboard.writeText(value);status.textContent='クラフト内訳をコピーしました。';}
   catch{fallback.hidden=false;fallback.value=value;fallback.focus();fallback.select();status.textContent='選択したテキストをコピーしてください。';}
  });
  const apply=btn('最大数をクラフトに反映','primary',()=>{
@@ -345,11 +394,12 @@ function renderStockReverse(root,categories){
  });
  const reset=btn('在庫をクリア','subtle-button',()=>{stockReverse.stock.clear();renderFields();});
  const actions=el('div','stock-pro-actions');actions.append(apply,copyButton,reset);
- function refreshOutcome(needs,fields){
-  status.textContent='';fallback.hidden=true;shortages.replaceChildren();lines=[];
+ function refreshOutcome(expanded,fields){
+  status.textContent='';fallback.hidden=true;shortages.replaceChildren();steps.replaceChildren();lines=[];builds=[];stepsTitle.hidden=true;steps.hidden=true;
+  warning.textContent=expanded.warnings.size?'レシピが重複して内容が異なる、または循環しているため展開できない素材：'+[...expanded.warnings].join('、'):'';
   copyButton.disabled=true;apply.disabled=true;
   for(const [name,input] of fields)input.setAttribute('aria-invalid',String(stockAmount(stockReverse.stock.get(name))===null));
-  const summary=stockCraftLimit(needs,stockReverse.stock);
+  const summary=stockCraftLimit(expanded.raw,stockReverse.stock);
   latest=summary;
   const rawGoal=goal.value.trim(),target=rawGoal?stockAmount(rawGoal):null;
   const badGoal=Boolean(rawGoal)&&(target===null||target<1n||target>BigInt(MAX));
@@ -359,30 +409,34 @@ function renderStockReverse(root,categories){
   apply.disabled=summary.count<=0n||summary.count>BigInt(MAX);
   apply.textContent=apply.disabled?'最大数をクラフトに反映':fmt(summary.count)+' 個をクラフトに反映';
   if(badGoal){next.textContent='目標は1〜'+fmt(MAX)+'個の整数で入力してください。';return;}
-  lines=target===null?summary.missing:stockMissing(summary.rows,target);
-  next.textContent=target===null?'あと1個作るための不足素材':lines.length?fmt(target)+' 個作るための不足素材':fmt(target)+' 個分の素材はそろっています';
+  const requested=target??(summary.count+1n);
+  lines=stockMissing(summary.rows,requested);
+  builds=[...expanded.intermediates].map(([name,amount])=>[name,amount*requested]);
+  next.textContent=fmt(requested)+' 個分：'+(lines.length?'追加で集める原材料':'原材料はそろっています');
   for(const row of lines){const li=el('li');li.append(el('span','',row.name),el('strong','','× '+fmt(row.missing)));shortages.append(li);}
-  copyButton.disabled=!lines.length;
+  for(const [name,count] of builds){const li=el('li');li.append(el('span','',name),el('strong','','× '+fmt(count)));steps.append(li);}
+  stepsTitle.hidden=steps.hidden=!builds.length;
+  copyButton.disabled=!lines.length&&!builds.length;
  }
  function renderFields(){
-  const recipe=entries.get(select.value);list.replaceChildren();shortages.replaceChildren();result.textContent='';next.textContent='';status.textContent='';fallback.hidden=true;
-  latest=null;lines=[];apply.disabled=true;apply.textContent='最大数をクラフトに反映';copyButton.disabled=true;reset.disabled=!recipe;goal.disabled=!recipe;goal.removeAttribute('aria-invalid');
+  const recipe=entries.get(select.value);list.replaceChildren();shortages.replaceChildren();steps.replaceChildren();stepsTitle.hidden=steps.hidden=true;warning.textContent='';result.textContent='';next.textContent='';status.textContent='';fallback.hidden=true;
+  latest=null;lines=[];builds=[];apply.disabled=true;apply.textContent='最大数をクラフトに反映';copyButton.disabled=true;reset.disabled=!recipe;goal.disabled=!recipe;goal.removeAttribute('aria-invalid');
   goal.oninput=goal.onchange=null;
   if(!recipe){result.textContent=entries.size?'パーツを選ぶと素材の入力欄が出ます。':'逆算できるレシピがありません。';return;}
-  const needs=compute([{recipe,q:1}]).map,fields=new Map();
-  for(const [name,required] of sorted(needs)){
+  const expanded=stockExpansion(recipe,recipeIndex),fields=new Map();
+  for(const [name,required] of sorted(expanded.raw)){
    const row=el('label','stock-reverse-field'),title=el('span','',name),input=el('input');
    Object.assign(input,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:32,placeholder:'0',value:stockReverse.stock.get(name)??''});
    input.setAttribute('aria-label',name+'の手持ち数');title.append(el('small','muted','1個に '+fmt(required)+' 必要'));
-   input.oninput=input.onchange=()=>{stockReverse.stock.set(name,stockFieldValue(input));refreshOutcome(needs,fields);};
+   input.oninput=input.onchange=()=>{stockReverse.stock.set(name,stockFieldValue(input));refreshOutcome(expanded,fields);};
    row.append(title,input);list.append(row);fields.set(name,input);
   }
-  goal.oninput=goal.onchange=()=>{stockReverse.goal=stockFieldValue(goal);refreshOutcome(needs,fields);};
-  refreshOutcome(needs,fields);
+  goal.oninput=goal.onchange=()=>{stockReverse.goal=stockFieldValue(goal);refreshOutcome(expanded,fields);};
+  refreshOutcome(expanded,fields);
  }
  select.onchange=()=>{stockReverse.selected=select.value;renderFields();};
- form.append(field,goalField,list);overview.append(result,next,shortages);
- card.append(el('h3','','手持ち素材から逆算'),el('p','muted','パーツ単体の最大数を計算します。空欄の在庫は0として扱います。'),form,overview,actions,status,fallback);
+ form.append(field,goalField,list);overview.append(result,next,shortages,stepsTitle,steps,warning);
+ card.append(el('h3','','手持ち素材から逆算'),el('p','muted','中間素材もすべてクラフトする前提です。原材料の手持ちを入力してください。空欄は0扱いです。'),form,overview,actions,status,fallback);
  root.append(card);renderFields();
 }
 // カテゴリ選択は表示のみ。全パーツの入力・素材合計はそのまま保持する。

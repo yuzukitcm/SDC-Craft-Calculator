@@ -993,3 +993,10 @@ body:has(#viewer.hidden-mode:not([hidden])) footer .footer-hidden-label{display:
  #viewer.hidden-mode .stock-pro-form{grid-template-columns:minmax(0,1fr);}
  #viewer.hidden-mode .stock-pro-actions button{flex:1 1 140px;}
 }
+
+/* Keep intermediate crafting separate from the raw shopping list. */
+#viewer.hidden-mode .stock-pro-steps-title{padding-top:9px;margin-top:12px;border-top:1px solid #5c6269;color:#f0f2f4;font-weight:750;}
+#viewer.hidden-mode .stock-pro-intermediates li{background:#2b3035;border:1px solid #535b64;}
+#viewer.hidden-mode .stock-pro-intermediates strong{color:#e4eaf0;}
+#viewer.hidden-mode .stock-pro-warning:not(:empty){color:#ffd991;}
+#viewer.hidden-mode .stock-pro-warning:empty{display:none;}
