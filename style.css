@@ -896,3 +896,40 @@ body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer),
  border-bottom:1px solid var(--sdc-lit-edge);
  box-shadow:0 2px 6px -3px rgba(223,235,247,.34);
 }
+
+/* A moving highlight travels along each control and divider, never over text. */
+body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer,#publicTabs button),
+#viewer.hidden-mode :is(button,.extra-access,.category,.category-heading,#summaryTitle,#stockReverse,.hidden-tools-heading,.compact-viewer-nav,.material,.mini-stats .stat,.weight-total){
+ position:relative;
+}
+body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer,#publicTabs button)::after,
+#viewer.hidden-mode :is(button,.hidden-workspace-nav,.extra-access,.category,.category-heading,#summaryTitle,#stockReverse,.hidden-tools-heading,.compact-viewer-nav,.material,.mini-stats .stat,.weight-total,.mobile-summary-bar)::after{
+ content:"";
+ position:absolute;
+ pointer-events:none;
+ z-index:1;
+ inset:0 2px auto;
+ height:2px;
+ border-radius:2px;
+ background-image:linear-gradient(90deg,transparent 38%,rgba(179,205,226,.25) 44%,rgba(248,252,255,.84) 50%,rgba(179,205,226,.25) 56%,transparent 62%);
+ background-size:200% 100%;
+ background-position:75% 0;
+ background-repeat:no-repeat;
+ opacity:.74;
+}
+body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero::after,
+#viewer.hidden-mode :is(.hidden-tools-heading,#summaryTitle)::after{inset:auto 2px 0;}
+#viewer.hidden-mode button:disabled::after{opacity:.42;}
+@media(prefers-reduced-motion:no-preference){
+ body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer,#publicTabs button)::after,
+ #viewer.hidden-mode :is(button,.hidden-workspace-nav,.extra-access,.category,.category-heading,#summaryTitle,#stockReverse,.hidden-tools-heading,.compact-viewer-nav,.material,.mini-stats .stat,.weight-total,.mobile-summary-bar)::after{
+  animation:sdc-edge-travel 4.8s linear infinite;
+  animation-delay:-1.4s;
+ }
+ #viewer.hidden-mode button:nth-child(even)::after{animation-delay:-2.6s;}
+ #viewer.hidden-mode :is(.category,.material):nth-child(odd)::after{animation-delay:-3.1s;}
+}
+@keyframes sdc-edge-travel{
+ from{background-position:110% 0;}
+ to{background-position:-10% 0;}
+}
