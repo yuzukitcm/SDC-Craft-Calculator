@@ -691,6 +691,105 @@
           ]
         }
       ]
+    },
+    {
+      "name": "犯罪道具クラフト",
+      "recipes": [
+        {
+          "name": "ロックピック",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 10
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "name": "電子基板x2",
+          "description": "",
+          "labor": 5,
+          "materials": [
+            {
+              "name": "暗号スティック",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "name": "電子基板x1",
+          "description": "",
+          "labor": 5,
+          "materials": [
+            {
+              "name": "銅",
+              "amount": 5
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 5
+            }
+          ]
+        },
+        {
+          "name": "上級ロックピック",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "ロックピック",
+              "amount": 1
+            },
+            {
+              "name": "スチール",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "name": "マスターロックピック",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "上級ロックピック",
+              "amount": 1
+            },
+            {
+              "name": "ロックピック",
+              "amount": 2
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "name": "ブースティングタブレット",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "ガラス",
+              "amount": 20
+            },
+            {
+              "name": "銅",
+              "amount": 10
+            },
+            {
+              "name": "電子基板",
+              "amount": 5
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
@@ -709,9 +808,13 @@
   },
   "materialCatalog": [
     "ストック",
+    "ロックピック",
+    "暗号スティック",
     "空のNOSボトル",
+    "上級ロックピック",
     "炭素",
     "鉄パイプ",
+    "電子基板",
     "銅"
   ],
   "quoteCategories": [
