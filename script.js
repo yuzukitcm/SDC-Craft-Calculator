@@ -464,6 +464,8 @@ function stockExpansion(recipe,index){
  for(const [n,q] of direct){const child=expand(n);accumulate(raw,child.raw,q);accumulate(intermediates,child.intermediates,q);}
  return {raw,intermediates,warnings};
 }
+function stockPickerTerms(value){return searchKey(value).trim().split(/\s+/).filter(Boolean);}
+function stockPickerMatches(key,terms){return terms.every(term=>key.includes(term));}
 // A set uses each selected part's quantity once and draws from one shared stock.
 function stockBatchPlan(picks,source){
  const raw=new Map(),intermediates=new Map(),warnings=new Set();
@@ -612,20 +614,60 @@ function renderStockReverse(root,categories){
    name.id='stockPartLabel-'+i;choice.id='stockPartChoice-'+i;
    summary.setAttribute('aria-labelledby',name.id+' '+choice.id);summary.append(choice,badge);
    const options=new Map(),panel=el('div','stock-part-options');
-   if(!entries.size)panel.append(el('p','muted','選べるパーツはありません。'));
-   function choose(key){pick.key=key;menu.open=false;summary.focus();syncOptions();renderFields();}
-   const clear=btn('選択を解除','subtle-button stock-part-clear',()=>choose(''));panel.append(clear);
-   for(const {name,options:choices,tone} of groups){
-    const group=el('div','stock-part-group '+tone),heading=el('div','stock-part-heading',name);
-    heading.id='stockPartGroup-'+i+'-'+tone+'-'+options.size;
-    group.setAttribute('role','group');group.setAttribute('aria-labelledby',heading.id);group.append(heading);
-    const items=el('div','stock-part-items');
-    for(const [key,name] of choices){
-     const option=btn(name,'stock-part-option',()=>choose(key));
-     options.set(key,option);items.append(option);
-    }
-    group.append(items);panel.append(group);
+   const toolbar=el('div','stock-part-toolbar'),searchRow=el('div','stock-part-search-row'),search=el('input','stock-part-search'),categories=el('div','stock-part-filters');
+   const tally=el('p','stock-part-tally muted'),results=el('div','stock-part-results'),emptyText=el('p','muted stock-part-no-results');
+   Object.assign(search,{type:'search',placeholder:'パーツ名で検索',autocomplete:'off',maxLength:120,disabled:!entries.size});
+   search.setAttribute('aria-label','パーツ '+(i+1)+'の名前を検索');
+   categories.setAttribute('role','group');categories.setAttribute('aria-label','カテゴリで絞り込む');
+   tally.setAttribute('role','status');
+   let categoryFilter=null;
+   const filterButtons=[],groupViews=[];
+   function addFilter(label,tone,size,key){
+    const tab=btn(label,'stock-part-filter '+tone,()=>{
+     categoryFilter=key;applyFilter();
+    });
+    tab.append(el('span','stock-part-count',fmt(size)));
+    filterButtons.push([tab,key]);categories.append(tab);
    }
+   addFilter('すべて','',entries.size,null);
+   const resetSearch=btn('クリア','subtle-button stock-part-search-clear',()=>{search.value='';applyFilter();search.focus();});
+   search.oninput=applyFilter;search.onsearch=applyFilter;
+   searchRow.append(search,resetSearch);
+   function choose(key){pick.key=key;menu.open=false;summary.focus();syncOptions();renderFields();}
+   const clear=btn('選択を解除','subtle-button stock-part-clear',()=>choose(''));
+   for(const [ci,{name,options:choices,tone}] of groups.entries()){
+    addFilter(name,tone,choices.length,ci);
+    const group=el('div','stock-part-group '+tone),heading=el('div','stock-part-heading',name),count=el('span','stock-part-count');
+    heading.id='stockPartGroup-'+i+'-'+ci;heading.append(count);
+    group.setAttribute('role','group');group.setAttribute('aria-labelledby',heading.id);group.append(heading);
+    const items=el('div','stock-part-items'),candidates=[];
+    for(const [key,title] of choices){
+     const option=btn(title,'stock-part-option',()=>choose(key));
+     options.set(key,option);items.append(option);candidates.push([option,searchKey(title)]);
+    }
+    group.append(items);results.append(group);groupViews.push({group,count,candidates});
+   }
+   results.append(emptyText);
+   function applyFilter(){
+    const terms=stockPickerTerms(search.value);
+    let visible=0;
+    for(const [tab,key] of filterButtons)tab.setAttribute('aria-pressed',String(key===categoryFilter));
+    for(const [ci,{group,count,candidates}] of groupViews.entries()){
+     const active=categoryFilter===null||categoryFilter===ci;
+     let matches=0;
+     for(const [option,key] of candidates){
+      option.hidden=!active||!stockPickerMatches(key,terms);
+      if(!option.hidden)matches++;
+     }
+     group.hidden=!matches;count.textContent=fmt(matches);visible+=matches;
+    }
+    tally.textContent=fmt(visible)+' / '+fmt(entries.size)+' 件';
+    emptyText.hidden=Boolean(visible);
+    emptyText.textContent=entries.size?'該当するパーツがありません。検索語かカテゴリを変えてください。':'選べるパーツはありません。';
+    resetSearch.disabled=!search.value;
+    results.scrollTop=0;
+   }
+   toolbar.append(searchRow,categories,tally,clear);panel.append(toolbar,results);applyFilter();
    menu.append(summary,panel);field.append(name,menu);
    menu.addEventListener('toggle',()=>{
     if(menu.open)for(const other of rows)if(other.menu!==menu)other.menu.open=false;
