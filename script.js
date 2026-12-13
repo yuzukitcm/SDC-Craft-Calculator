@@ -280,6 +280,12 @@ function recalc(){
 // 黒市民向け：同じ名前の必要素材を合算して、在庫の最小商を求める。
 const stockReverse={stock:new Map(),selected:'',goal:''};
 let hiddenWorkspaceView='craft';
+// Stock fields are not login fields: discard unexpected non-numeric text, even if injected by autofill.
+function stockFieldValue(input){
+ const value=input.value.normalize('NFKC');
+ if(!/^[0-9,.+\- ]*$/.test(value)){input.value='';return '';}
+ return input.value;
+}
 function stockAmount(raw){
  const value=String(raw??'').normalize('NFKC').trim();
  if(!value)return 0n;
@@ -361,17 +367,17 @@ function renderStockReverse(root,categories){
  function renderFields(){
   const recipe=entries.get(select.value);list.replaceChildren();shortages.replaceChildren();result.textContent='';next.textContent='';status.textContent='';fallback.hidden=true;
   latest=null;lines=[];apply.disabled=true;apply.textContent='最大数をクラフトに反映';copyButton.disabled=true;reset.disabled=!recipe;goal.disabled=!recipe;goal.removeAttribute('aria-invalid');
-  goal.oninput=()=>{stockReverse.goal=goal.value;};
+  goal.oninput=goal.onchange=null;
   if(!recipe){result.textContent=entries.size?'パーツを選ぶと素材の入力欄が出ます。':'逆算できるレシピがありません。';return;}
   const needs=compute([{recipe,q:1}]).map,fields=new Map();
   for(const [name,required] of sorted(needs)){
    const row=el('label','stock-reverse-field'),title=el('span','',name),input=el('input');
    Object.assign(input,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:32,placeholder:'0',value:stockReverse.stock.get(name)??''});
    input.setAttribute('aria-label',name+'の手持ち数');title.append(el('small','muted','1個に '+fmt(required)+' 必要'));
-   input.oninput=()=>{stockReverse.stock.set(name,input.value);refreshOutcome(needs,fields);};
+   input.oninput=input.onchange=()=>{stockReverse.stock.set(name,stockFieldValue(input));refreshOutcome(needs,fields);};
    row.append(title,input);list.append(row);fields.set(name,input);
   }
-  goal.oninput=()=>{stockReverse.goal=goal.value;refreshOutcome(needs,fields);};
+  goal.oninput=goal.onchange=()=>{stockReverse.goal=stockFieldValue(goal);refreshOutcome(needs,fields);};
   refreshOutcome(needs,fields);
  }
  select.onchange=()=>{stockReverse.selected=select.value;renderFields();};
@@ -1482,5 +1488,5 @@ function admin(){
  initOCR();editor();
  if($('token').value.trim())latest(true);
 }
-async function init(){const isAdmin=location.hash==='#admin';try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else{$('publicTabs').hidden=false;initQuote();if(data){$('viewer').hidden=false;initViewerControls();initExtra();$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}showPublicTab('craft');}}
+async function init(){const isAdmin=location.hash==='#admin';if(isAdmin){const template=$('adminTemplate');template.replaceWith(template.content.cloneNode(true));}try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else{$('publicTabs').hidden=false;initQuote();if(data){$('viewer').hidden=false;initViewerControls();initExtra();$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}showPublicTab('craft');}}
 window.addEventListener('hashchange',()=>location.reload());init();
