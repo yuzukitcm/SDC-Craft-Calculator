@@ -290,8 +290,7 @@ function recalc(){
  $('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);$('compactMaterialCount').textContent=fmt(totals.size);
  $('total').textContent=r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ 未設定':'未設定'):formatKg(r.grams);
  $('weightNote').textContent=r.missing.length?'重量未設定：'+r.missing.join('、'):'素材をすべて持つための重量';
- const labor=$('laborSummary');labor.hidden=activeMode!=='hidden'||r.count===0n;
- if(!labor.hidden)$('laborTotal').textContent=formatLabor(selectedLabor(inputs,data));
+ renderCraftLabor(r.count>0n);
  const list=$('totals');list.replaceChildren();
  if(!totals.size)list.append(el('p','empty','作成するパーツを選択してください。'));
  for(const [n,a] of sorted(totals)){
@@ -368,6 +367,22 @@ function formatLabor(plan,multiplier=1n){
  if(!plan.unknown.size)return fmt(plan.amount*multiplier);
  return (plan.known?'登録済み '+fmt(plan.amount*multiplier)+' ／ ':'')+'未設定：'+[...plan.unknown].join('、');
 }
+const POTION_RECOVERY=500n;
+let refreshStockLabor=null;
+function formatPotions(plan,multiplier=1n,available=stockAmount($('laborAvailable').value)){
+ if(available===null)return '現在の労働力は0以上の整数で入力';
+ const deficit=plan.amount*multiplier-available;
+ const bottles=deficit>0n?(deficit+POTION_RECOVERY-1n)/POTION_RECOVERY:0n;
+ if(plan.unknown.size)return bottles>0n?'少なくとも '+fmt(bottles)+' 本（未設定分を除く）':'未確定（労働力未設定あり）';
+ return fmt(bottles)+' 本';
+}
+function renderCraftLabor(hasSelection){
+ const labor=$('laborSummary');labor.hidden=activeMode!=='hidden'||!hasSelection;
+ if(labor.hidden)return;
+ const plan=selectedLabor(inputs,data);
+ $('laborTotal').textContent=formatLabor(plan);
+ $('potionTotal').textContent=formatPotions(plan);
+}
 let laborSource,laborIndex,laborMemo;
 function selectedLabor(entries,source){
  if(source!==laborSource||!laborMemo){
@@ -426,10 +441,11 @@ function stockExpansion(recipe,index){
  return {raw,intermediates,warnings};
 }
 function renderStockReverse(root,categories){
+ refreshStockLabor=null;
  if(activeMode!=='hidden'||!extraUnlocked)return;
  const card=el('article','panel stock-reverse'),form=el('div','stock-pro-form'),overview=el('div','stock-pro-overview');
  const list=el('div','stock-reverse-fields'),result=el('p','stock-reverse-result'),next=el('p','stock-pro-next'),shortages=el('ul','stock-pro-shortages');
- const labor=el('p','stock-pro-labor');labor.hidden=true;
+ const labor=el('p','stock-pro-labor'),potions=el('p','stock-pro-potions');labor.hidden=potions.hidden=true;
  const select=el('select'),goal=el('input'),status=el('p','muted stock-pro-status'),fallback=el('textarea','stock-pro-copy');
  const stepsTitle=el('p','stock-pro-steps-title','作る中間素材'),steps=el('ul','stock-pro-shortages stock-pro-intermediates'),warning=el('p','muted stock-pro-warning');
  const recipeIndex=stockRecipeIndex(categories.filter(category=>category.name==='中間素材'));
@@ -458,7 +474,7 @@ function renderStockReverse(root,categories){
  let latest=null,lines=[],builds=[];
  const copyButton=btn('クラフト内訳をコピー','',async()=>{
   const recipe=entries.get(select.value);if(!recipe||labor.hidden)return;
-  const value=[recipe.name+'：'+next.textContent,labor.textContent,...(builds.length?['【作る中間素材】',...builds.map(([name,n])=>name+' × '+fmt(n))]:[]),...(lines.length?['【追加で集める素材】',...lines.map(row=>row.name+' × '+fmt(row.missing))]:[]),...(warning.textContent?[warning.textContent]:[])].join('\n');
+  const value=[recipe.name+'：'+next.textContent,labor.textContent,potions.textContent,...(builds.length?['【作る中間素材】',...builds.map(([name,n])=>name+' × '+fmt(n))]:[]),...(lines.length?['【追加で集める素材】',...lines.map(row=>row.name+' × '+fmt(row.missing))]:[]),...(warning.textContent?[warning.textContent]:[])].join('\n');
   try{await navigator.clipboard.writeText(value);status.textContent='クラフト内訳をコピーしました。';}
   catch{fallback.hidden=false;fallback.value=value;fallback.focus();fallback.select();status.textContent='選択したテキストをコピーしてください。';}
  });
@@ -471,7 +487,7 @@ function renderStockReverse(root,categories){
  const reset=btn('在庫をクリア','subtle-button',()=>{stockReverse.stock.clear();renderFields();});
  const actions=el('div','stock-pro-actions');actions.append(apply,copyButton,reset);
  function refreshOutcome(expanded,fields,laborPlan){
-  labor.hidden=true;labor.textContent='';
+  labor.hidden=potions.hidden=true;labor.textContent=potions.textContent='';
   status.textContent='';fallback.hidden=true;shortages.replaceChildren();steps.replaceChildren();lines=[];builds=[];stepsTitle.hidden=true;steps.hidden=true;
   warning.textContent=expanded.warnings.size?'レシピが重複して内容が異なる、または循環しているため展開できない素材：'+[...expanded.warnings].join('、'):'';
   copyButton.disabled=true;apply.disabled=true;
@@ -495,10 +511,11 @@ function renderStockReverse(root,categories){
   for(const [name,count] of builds){const li=el('li');li.append(el('span','',name),el('strong','','× '+fmt(count)));steps.append(li);}
   stepsTitle.hidden=steps.hidden=!builds.length;
   labor.textContent=laborLabel+'：'+formatLabor(laborPlan,requested);
-  labor.hidden=false;copyButton.disabled=false;
+  potions.textContent='労働力ポーション（500回復／本）：'+formatPotions(laborPlan,requested);
+  labor.hidden=potions.hidden=false;copyButton.disabled=false;
  }
  function renderFields(){
-  labor.hidden=true;labor.textContent='';
+  refreshStockLabor=null;labor.hidden=potions.hidden=true;labor.textContent=potions.textContent='';
   const recipe=entries.get(select.value);list.replaceChildren();shortages.replaceChildren();steps.replaceChildren();stepsTitle.hidden=steps.hidden=true;warning.textContent='';result.textContent='';next.textContent='';status.textContent='';fallback.hidden=true;
   latest=null;lines=[];builds=[];apply.disabled=true;apply.textContent='最大数をクラフトに反映';copyButton.disabled=true;reset.disabled=!recipe;goal.disabled=!recipe;goal.removeAttribute('aria-invalid');
   resetGoal.disabled=true;goal.oninput=goal.onchange=null;
@@ -512,10 +529,10 @@ function renderStockReverse(root,categories){
    row.append(title,input);list.append(row);fields.set(name,input);
   }
   goal.oninput=goal.onchange=()=>{stockReverse.goal=stockFieldValue(goal);refreshOutcome(expanded,fields,laborPlan);};
-  refreshOutcome(expanded,fields,laborPlan);
+  refreshStockLabor=()=>refreshOutcome(expanded,fields,laborPlan);refreshStockLabor();
  }
  select.onchange=()=>{stockReverse.selected=select.value;renderFields();};
- form.append(field,goalField,list);overview.append(result,next,labor,shortages,stepsTitle,steps,warning);
+ form.append(field,goalField,list);overview.append(result,next,labor,potions,shortages,stepsTitle,steps,warning);
  card.append(el('h3','','手持ち素材から逆算'),el('p','muted','中間素材もすべてクラフトする前提です。原材料の手持ちを入力してください。空欄は0扱いです。'),form,overview,actions,status,fallback);
  root.append(card);renderFields();
 }
@@ -552,7 +569,7 @@ function extraCodeMatches(value,source=data){return normalizedExtraCode(value)==
 function isHiddenToolsView(){return activeMode==='hidden'&&extraUnlocked&&hiddenWorkspaceView==='tools';}
 function syncHiddenWorkspace(){
  const hidden=activeMode==='hidden'&&extraUnlocked,tools=isHiddenToolsView(),view=$('viewer');
- $('hiddenWorkspaceNav').hidden=!hidden;
+ $('hiddenWorkspaceNav').hidden=!hidden;$('laborAvailability').hidden=!hidden;
  $('hiddenToolsPanel').hidden=!tools;
  $('hiddenCraftView').setAttribute('aria-pressed',String(!tools));
  $('hiddenToolsView').setAttribute('aria-pressed',String(tools));
@@ -589,7 +606,7 @@ function switchMode(mode){
  activeMode=mode;setCompactViewerPane('parts');modeButtons();viewer(restoreModeQuantities(mode));$('recipes').scrollTop=0;
 }
 function lockExtra(){
- stockReverse.stock.clear();stockReverse.selected='';stockReverse.goal='';hiddenWorkspaceView='craft';
+ stockReverse.stock.clear();stockReverse.selected='';stockReverse.goal='';hiddenWorkspaceView='craft';$('laborAvailable').value='';$('laborAvailable').removeAttribute('aria-invalid');
  switchMode('normal');
  extraUnlocked=false;modeQuantities.hidden.clear();categoryFilters.hidden=null;viewerFilters.hidden={query:'',selected:false};
  try{localStorage.removeItem(PREFIX+'extraUnlocked');}catch{}
@@ -613,7 +630,8 @@ function initExtra(){
  $('lockExtra').onclick=lockExtra;
  modeButtons();
 }
-async function copy(){const r=compute(inputs,data?.materialWeights);const text=[activeMode==='hidden'?'【黒市民専用・必要素材の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams)),...(activeMode==='hidden'?[laborLabel+'：'+formatLabor(selectedLabor(inputs,data))]:[])].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
+function laborCopyLines(){const plan=selectedLabor(inputs,data);return [laborLabel+'：'+formatLabor(plan),'労働力ポーション（500回復／本）：'+formatPotions(plan)];}
+async function copy(){const r=compute(inputs,data?.materialWeights);const text=[activeMode==='hidden'?'【黒市民専用・必要素材の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams)),...(activeMode==='hidden'?laborCopyLines():[])].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
 // 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
 const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
 const currentTarget=()=>($('owner').value.trim()+'/'+$('repo').value.trim()).toLowerCase();
@@ -1649,6 +1667,11 @@ async function init(){
   initViewerControls();
   $('hiddenCraftView').onclick=()=>setHiddenWorkspaceView('craft');
   $('hiddenToolsView').onclick=()=>setHiddenWorkspaceView('tools');
+  $('laborAvailable').oninput=()=>{
+   const input=$('laborAvailable');stockFieldValue(input);
+   input.setAttribute('aria-invalid',String(stockAmount(input.value)===null));
+   renderCraftLabor(inputs.some(entry=>entry.q>0));refreshStockLabor?.();scheduleMaterialFit();
+  };
   if(BLACK_ONLY){
    // The dedicated public link is independent of the optional main-page passphrase.
    extraUnlocked=true;modeButtons();

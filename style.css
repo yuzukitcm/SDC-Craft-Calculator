@@ -1012,3 +1012,11 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode .craft-labor{flex-wrap:wrap;gap:3px 8px;}
 #viewer.hidden-mode .craft-labor strong{color:#ffd991;font-variant-numeric:tabular-nums;font-size:.95rem;}
 #viewer.hidden-mode .stock-pro-labor{color:#ffd991;margin:4px 0;font-variant-numeric:tabular-nums;}
+
+#viewer.hidden-mode .labor-availability:not([hidden]){display:grid;grid-template-columns:auto minmax(100px,155px) minmax(120px,1fr);gap:6px 10px;align-items:center;padding:8px 12px;margin:0 0 10px;}
+#viewer.hidden-mode .labor-availability input{min-width:0;margin:0;}
+#viewer.hidden-mode .labor-availability input[aria-invalid=true]{outline-color:#ff9393;}
+#viewer.hidden-mode .craft-labor:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;}
+#viewer.hidden-mode .craft-labor strong{max-width:22ch;text-align:right;}
+#viewer.hidden-mode .stock-pro-potions{color:#ffd991;margin:0 0 6px;font-variant-numeric:tabular-nums;}
+@media(max-width:560px){#viewer.hidden-mode .labor-availability:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(80px,115px);}#viewer.hidden-mode .labor-availability small{grid-column:1/-1;}#viewer.hidden-mode .craft-labor:not([hidden]){grid-template-columns:1fr;}#viewer.hidden-mode .craft-labor strong{max-width:none;text-align:left;}}
