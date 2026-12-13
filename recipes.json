@@ -849,6 +849,127 @@
               "amount": 15
             }
           ]
+        },
+        {
+          "name": "ヘビーアーマー",
+          "description": "",
+          "labor": 20,
+          "materials": [
+            {
+              "name": "カーボンファイバー",
+              "amount": 5
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 10
+            },
+            {
+              "name": "スチール",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "name": "ガスマスク",
+          "description": "",
+          "labor": 15,
+          "materials": [
+            {
+              "name": "ガラス",
+              "amount": 20
+            },
+            {
+              "name": "ゴム",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "name": "重ロープ",
+          "description": "",
+          "labor": 15,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 20
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "name": "ヘイストドリル",
+          "description": "",
+          "labor": 20,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 25
+            },
+            {
+              "name": "鉄",
+              "amount": 25
+            },
+            {
+              "name": "ゴム",
+              "amount": 25
+            }
+          ]
+        },
+        {
+          "name": "ヘイストドローン",
+          "description": "",
+          "labor": 30,
+          "materials": [
+            {
+              "name": "電子基板",
+              "amount": 10
+            },
+            {
+              "name": "銅",
+              "amount": 20
+            },
+            {
+              "name": "プラスチック",
+              "amount": 25
+            }
+          ]
+        },
+        {
+          "name": "スティッキーボム",
+          "description": "",
+          "labor": 30,
+          "materials": [
+            {
+              "name": "金属スクラップ",
+              "amount": 20
+            },
+            {
+              "name": "プラスチック",
+              "amount": 25
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 25
+            }
+          ]
+        },
+        {
+          "name": "IFAK",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "包帯",
+              "amount": 1
+            },
+            {
+              "name": "プラスチック",
+              "amount": 20
+            }
+          ]
         }
       ]
     }
@@ -868,6 +989,7 @@
     "銅": 0.1
   },
   "materialCatalog": [
+    "カーボンファイバー",
     "ストック",
     "ロックピック",
     "暗号スティック",
@@ -876,7 +998,8 @@
     "炭素",
     "鉄パイプ",
     "電子基板",
-    "銅"
+    "銅",
+    "包帯"
   ],
   "quoteCategories": [
     "修理",
