@@ -1007,5 +1007,3 @@ body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) footer .footer-hidd
 /* 専用URLには通常・見積・コインへの切替を出さない。 */
 body.black-only #publicTabs .calculator-switch,body.black-only #viewer .extra-access{display:none;}
 body.black-only #publicTabs{margin-bottom:10px;}
-body.black-only .black-entry{max-width:620px;margin:12px auto 22px;}
-body.black-only .black-entry .extra-entry{margin-top:14px;}

@@ -149,12 +149,12 @@ async function refreshViewer({silent=false,urgent=false}={}){
  try{
   const result=await loadWithSource();
   if(snapshot(result.data)!==snapshot(data)){
-   if(configuredExtraCode(result.data)!==configuredExtraCode(data)){lockExtra();}
+   if(!BLACK_ONLY&&configuredExtraCode(result.data)!==configuredExtraCode(data)){lockExtra();}
    const saved=preservedQuantities(),counts=new Map(),scroll=$('recipes').scrollTop;
    for(const c of visibleCategories(result.data))for(const r of c.recipes){const k=entryKey(c.name,r);counts.set(k,(counts.get(k)||0)+1);}
    for(const [k,n] of counts)if(n!==1)saved.delete(k);
    data=result.data;
-   if(!BLACK_ONLY||extraUnlocked){viewer(saved);$('recipes').scrollTop=scroll;}
+   viewer(saved);$('recipes').scrollTop=scroll;
    if(!BLACK_ONLY){renderQuoteCatalog();updateQuote();}
   }
   sourceMessage(result);
@@ -522,7 +522,6 @@ function modeButtons(){
  $('hiddenMode').setAttribute('aria-pressed',String(activeMode==='hidden'));
  $('craft-heading').textContent=activeMode==='hidden'?'黒市民専用クラフト一覧':'クラフト一覧';
  $('viewer').classList.toggle('hidden-mode',activeMode==='hidden');
- if(BLACK_ONLY){$('blackEntry').hidden=extraUnlocked;$('viewer').hidden=!extraUnlocked;$('extraEntry').hidden=extraUnlocked;}
  syncHiddenWorkspace();
 }
 function restoreModeQuantities(mode){
@@ -539,9 +538,8 @@ function switchMode(mode){
 }
 function lockExtra(){
  stockReverse.stock.clear();stockReverse.selected='';stockReverse.goal='';hiddenWorkspaceView='craft';
- if(!BLACK_ONLY)switchMode('normal');
+ switchMode('normal');
  extraUnlocked=false;modeQuantities.hidden.clear();categoryFilters.hidden=null;viewerFilters.hidden={query:'',selected:false};
- if(BLACK_ONLY){$('recipes').replaceChildren();$('hiddenToolGrid').replaceChildren();inputs=[];}
  try{localStorage.removeItem(PREFIX+'extraUnlocked');}catch{}
  $('extraCode').value='';$('extraEntry').hidden=true;$('showExtra').setAttribute('aria-expanded','false');$('extraMessage').textContent='';modeButtons();
 }
@@ -554,16 +552,13 @@ function initExtra(){
   extraUnlocked=true;try{localStorage.setItem(PREFIX+'extraUnlocked',unlockMarker(configuredExtraCode(data)));}catch{}
   $('extraCode').value='';$('extraMessage').textContent='';$('extraEntry').hidden=true;
   $('showExtra').setAttribute('aria-expanded','false');
-  if(BLACK_ONLY){modeButtons();viewer();$('hiddenCraftView').focus({preventScroll:true});}
-  else switchMode('hidden');
+  switchMode('hidden');
  };
  $('unlockExtra').onclick=unlock;
  $('extraCode').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();unlock();}});
  $('normalMode').onclick=()=>switchMode('normal');
  $('hiddenMode').onclick=()=>switchMode('hidden');
  $('lockExtra').onclick=lockExtra;
- $('hiddenCraftView').onclick=()=>setHiddenWorkspaceView('craft');
- $('hiddenToolsView').onclick=()=>setHiddenWorkspaceView('tools');
  modeButtons();
 }
 async function copy(){const r=compute(inputs,data?.materialWeights);const text=[activeMode==='hidden'?'【黒市民専用・必要素材の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams))].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
@@ -1583,8 +1578,6 @@ async function init(){
  if(BLACK_ONLY){
   document.body.classList.add('black-only');
   document.title='黒市民専用計算機';
-  $('blackEntry').append($('extraLocked'));
-  $('showExtra').hidden=true;
  }
  try{
   const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);
@@ -1593,11 +1586,17 @@ async function init(){
  $('publicTabs').hidden=false;
  if(!BLACK_ONLY)initQuote();
  if(data){
-  if(!BLACK_ONLY)$('viewer').hidden=false;
-  initViewerControls();initExtra();
+  $('viewer').hidden=false;
+  initViewerControls();
+  $('hiddenCraftView').onclick=()=>setHiddenWorkspaceView('craft');
+  $('hiddenToolsView').onclick=()=>setHiddenWorkspaceView('tools');
+  if(BLACK_ONLY){
+   // The dedicated public link is independent of the optional main-page passphrase.
+   extraUnlocked=true;modeButtons();
+  }else initExtra();
   $('refreshRecipes').onclick=()=>refreshViewer();
   $('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};
-  if(!BLACK_ONLY||extraUnlocked)viewer();
+  viewer();
   watchPublishedRecipes();
  }
  if(!BLACK_ONLY)showPublicTab('craft');
