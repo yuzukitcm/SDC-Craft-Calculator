@@ -1020,3 +1020,10 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode .craft-labor strong{max-width:22ch;text-align:right;}
 #viewer.hidden-mode .stock-pro-potions{color:#ffd991;margin:0 0 6px;font-variant-numeric:tabular-nums;}
 @media(max-width:560px){#viewer.hidden-mode .labor-availability:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(80px,115px);}#viewer.hidden-mode .labor-availability small{grid-column:1/-1;}#viewer.hidden-mode .craft-labor:not([hidden]){grid-template-columns:1fr;}#viewer.hidden-mode .craft-labor strong{max-width:none;text-align:left;}}
+
+#viewer.hidden-mode .craft-intermediates{border:1px solid #55595e;border-radius:9px;padding:6px 9px;background:#25282c;}
+#viewer.hidden-mode .craft-intermediates summary{cursor:pointer;font-weight:700;}
+#viewer.hidden-mode .craft-intermediates ul{list-style:none;margin:5px 0 0;padding:0;}
+#viewer.hidden-mode .craft-intermediates li{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere;}
+#viewer.hidden-mode .craft-intermediates li strong{white-space:nowrap;font-variant-numeric:tabular-nums;}
+#viewer.hidden-mode .craft-expansion-warning{margin:3px 0;color:#ffd991;font-size:.85rem;}

@@ -177,11 +177,18 @@ function announceRecipeSave(target){
  try{localStorage.setItem(RECIPE_SAVED_KEY,String(Date.now()));}catch{}
 }
 // 閲覧画面：各パーツの個数から素材を合算する。BigIntで整数精度を保持。
-function compute(entries,weights={}){
- const map=new Map();let count=0n,grams=0n;const missing=[];
- for(const {recipe,q} of entries){if(!q)continue;count+=BigInt(q);for(const m of recipe.materials){const amount=BigInt(m.amount)*BigInt(q);map.set(m.name,(map.get(m.name)||0n)+amount);}}
+function compute(entries,weights={},source=null){
+ const map=new Map(),intermediates=new Map(),warnings=new Set();let count=0n,grams=0n;const missing=[];
+ const merge=(to,from,q)=>{for(const [name,qty] of from)to.set(name,(to.get(name)||0n)+qty*q);};
+ for(const {recipe,q} of entries){
+  if(!q)continue;const qty=BigInt(q);count+=qty;
+  if(!source){merge(map,stockMaterials(recipe),qty);continue;}
+  const {expanded}=registeredRecipePlan(recipe,source);
+  merge(map,expanded.raw,qty);merge(intermediates,expanded.intermediates,qty);
+  for(const name of expanded.warnings)warnings.add(name);
+ }
  for(const [name,amount] of map){const g=Object.hasOwn(weights,name)?weightGrams(weights[name]):null;if(g===null)missing.push(name);else grams+=g*amount;}
- return {map,count,grams,missing};
+ return {map,count,grams,missing,intermediates,warnings};
 }
 function sorted(map){return [...map].sort((a,b)=>a[0].localeCompare(b[0],'ja'));}
 // 公開画面の検索・選択中フィルターは通常/隠しごとに独立。計算対象は全入力のまま。
@@ -286,7 +293,15 @@ function initMaterialFit(){
  if(document.fonts?.ready)document.fonts.ready.then(scheduleMaterialFit);
 }
 function recalc(){
- const r=compute(inputs,data?.materialWeights);totals=r.map;
+ const hidden=activeMode==='hidden',r=compute(inputs,data?.materialWeights,hidden?data:null);totals=r.map;
+ $('summaryTitle').textContent=hidden?'必要な原材料の合計':'必要素材の合計';
+ $('craftIntermediates').hidden=!r.intermediates.size;
+ $('craftIntermediatesLabel').textContent='作る中間素材（'+fmt(r.intermediates.size)+'種類）';
+ const intermediateRows=$('craftIntermediatesList');intermediateRows.replaceChildren();
+ for(const [name,amount] of sorted(r.intermediates)){
+  const row=el('li');row.append(el('span','',name),el('strong','','× '+fmt(amount)));intermediateRows.append(row);
+ }
+ const warning=$('craftExpansionWarning');warning.hidden=!r.warnings.size;warning.textContent=expansionWarning(r.warnings);
  $('count').textContent=fmt(r.count);$('types').textContent=fmt(totals.size);$('compactMaterialCount').textContent=fmt(totals.size);
  $('total').textContent=r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ 未設定':'未設定'):formatKg(r.grams);
  $('weightNote').textContent=r.missing.length?'重量未設定：'+r.missing.join('、'):'素材をすべて持つための重量';
@@ -383,16 +398,25 @@ function renderCraftLabor(hasSelection){
  $('laborTotal').textContent=formatLabor(plan);
  $('potionTotal').textContent=formatPotions(plan);
 }
-let laborSource,laborIndex,laborMemo;
-function selectedLabor(entries,source){
- if(source!==laborSource||!laborMemo){
-  laborSource=source;laborIndex=stockRecipeIndex((source?.hiddenCategories||[]).filter(c=>c.name==='中間素材'));laborMemo=new WeakMap();
+let recipeSource,recipeLookup,recipePlans;
+function registeredRecipePlan(recipe,source){
+ if(source!==recipeSource||!recipePlans){
+  recipeSource=source;recipeLookup=stockRecipeIndex(allCategories(source));recipePlans=new WeakMap();
  }
+ if(!recipePlans.has(recipe)){
+  const expanded=stockExpansion(recipe,recipeLookup);
+  recipePlans.set(recipe,{expanded,labor:recipeLaborPlan(recipe,expanded,recipeLookup)});
+ }
+ return recipePlans.get(recipe);
+}
+function expansionWarning(warnings){
+ return warnings.size?'同名レシピの競合や循環で展開できない素材（必要素材にそのまま計上）：'+[...warnings].join('、'):'';
+}
+function selectedLabor(entries,source){
  const total={amount:0n,known:false,unknown:new Set()};
  for(const {recipe,q} of entries){
   if(!q)continue;
-  if(!laborMemo.has(recipe))laborMemo.set(recipe,recipeLaborPlan(recipe,stockExpansion(recipe,laborIndex),laborIndex));
-  const plan=laborMemo.get(recipe);
+  const {labor:plan}=registeredRecipePlan(recipe,source);
   total.known||=plan.known;total.amount+=plan.amount*BigInt(q);
   for(const key of plan.unknown)total.unknown.add(key);
  }
@@ -448,7 +472,6 @@ function renderStockReverse(root,categories){
  const labor=el('p','stock-pro-labor'),potions=el('p','stock-pro-potions');labor.hidden=potions.hidden=true;
  const select=el('select'),goal=el('input'),status=el('p','muted stock-pro-status'),fallback=el('textarea','stock-pro-copy');
  const stepsTitle=el('p','stock-pro-steps-title','作る中間素材'),steps=el('ul','stock-pro-shortages stock-pro-intermediates'),warning=el('p','muted stock-pro-warning');
- const recipeIndex=stockRecipeIndex(categories.filter(category=>category.name==='中間素材'));
  card.id='stockReverse';
  const field=el('label','stock-reverse-select','逆算するパーツ');field.append(select);
  const goalField=el('div','stock-reverse-select'),goalLabel=el('label','','作りたい個数（任意）'),goalRow=el('div','stock-pro-goal-row');
@@ -489,7 +512,7 @@ function renderStockReverse(root,categories){
  function refreshOutcome(expanded,fields,laborPlan){
   labor.hidden=potions.hidden=true;labor.textContent=potions.textContent='';
   status.textContent='';fallback.hidden=true;shortages.replaceChildren();steps.replaceChildren();lines=[];builds=[];stepsTitle.hidden=true;steps.hidden=true;
-  warning.textContent=expanded.warnings.size?'レシピが重複して内容が異なる、または循環しているため展開できない素材：'+[...expanded.warnings].join('、'):'';
+  warning.textContent=expansionWarning(expanded.warnings);
   copyButton.disabled=true;apply.disabled=true;
   for(const [name,input] of fields)input.setAttribute('aria-invalid',String(stockAmount(stockReverse.stock.get(name))===null));
   const summary=stockCraftLimit(expanded.raw,stockReverse.stock);
@@ -520,7 +543,7 @@ function renderStockReverse(root,categories){
   latest=null;lines=[];builds=[];apply.disabled=true;apply.textContent='最大数をクラフトに反映';copyButton.disabled=true;reset.disabled=!recipe;goal.disabled=!recipe;goal.removeAttribute('aria-invalid');
   resetGoal.disabled=true;goal.oninput=goal.onchange=null;
   if(!recipe){result.textContent=entries.size?'パーツを選ぶと素材の入力欄が出ます。':'逆算できるレシピがありません。';return;}
-  const expanded=stockExpansion(recipe,recipeIndex),fields=new Map(),laborPlan=recipeLaborPlan(recipe,expanded,recipeIndex);
+  const {expanded,labor:laborPlan}=registeredRecipePlan(recipe,data),fields=new Map();
   for(const [name,required] of sorted(expanded.raw)){
    const row=el('label','stock-reverse-field'),title=el('span','',name),input=el('input');
    Object.assign(input,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:32,placeholder:'0',value:stockReverse.stock.get(name)??''});
@@ -533,7 +556,7 @@ function renderStockReverse(root,categories){
  }
  select.onchange=()=>{stockReverse.selected=select.value;renderFields();};
  form.append(field,goalField,list);overview.append(result,next,labor,potions,shortages,stepsTitle,steps,warning);
- card.append(el('h3','','手持ち素材から逆算'),el('p','muted','中間素材もすべてクラフトする前提です。原材料の手持ちを入力してください。空欄は0扱いです。'),form,overview,actions,status,fallback);
+ card.append(el('h3','','手持ち素材から逆算'),el('p','muted','同じ名前の登録レシピがある素材は作る前提です。原材料の手持ちを入力してください。空欄は0扱いです。'),form,overview,actions,status,fallback);
  root.append(card);renderFields();
 }
 // カテゴリ選択は表示のみ。全パーツの入力・素材合計はそのまま保持する。
@@ -631,7 +654,7 @@ function initExtra(){
  modeButtons();
 }
 function laborCopyLines(){const plan=selectedLabor(inputs,data);return [laborLabel+'：'+formatLabor(plan),'労働力ポーション（500回復／本）：'+formatPotions(plan)];}
-async function copy(){const r=compute(inputs,data?.materialWeights);const text=[activeMode==='hidden'?'【黒市民専用・必要素材の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams)),...(activeMode==='hidden'?laborCopyLines():[])].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
+async function copy(){const r=compute(inputs,data?.materialWeights,activeMode==='hidden'?data:null);const text=[activeMode==='hidden'?'【黒市民専用・必要な原材料の合計】':'【必要素材の合計】',...sorted(totals).map(([n,a])=>n+' × '+fmt(a)),...(r.intermediates.size?['【作る中間素材】',...sorted(r.intermediates).map(([n,a])=>n+' × '+fmt(a))]:[]),...(r.warnings.size?[expansionWarning(r.warnings)]:[]),'必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams)),...(activeMode==='hidden'?laborCopyLines():[])].join('\n');try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='コピーしました。';scheduleMaterialFit();}catch{prompt('以下をコピーしてください。',text);}}
 // 管理画面：編集内容は公開前でも端末内に保存する。トークンは下書きに含めない。
 const siteTarget=()=>location.hostname.endsWith('.github.io')?(location.hostname.slice(0,-10)+'/'+(location.pathname.split('/').filter(Boolean)[0]||location.hostname)).toLowerCase():'';
 const currentTarget=()=>($('owner').value.trim()+'/'+$('repo').value.trim()).toLowerCase();
