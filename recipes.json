@@ -586,34 +586,6 @@
               "amount": 100
             }
           ]
-        },
-        {
-          "name": "ストック",
-          "description": "",
-          "materials": [
-            {
-              "name": "プラスチック",
-              "amount": 10
-            },
-            {
-              "name": "ゴム",
-              "amount": 5
-            }
-          ]
-        },
-        {
-          "name": "鉄パイプ",
-          "description": "",
-          "materials": [
-            {
-              "name": "鉄",
-              "amount": 5
-            },
-            {
-              "name": "金属スクラップ",
-              "amount": 10
-            }
-          ]
         }
       ]
     },
