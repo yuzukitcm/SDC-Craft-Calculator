@@ -1007,3 +1007,8 @@ body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) footer .footer-hidd
 /* 専用URLには通常・見積・コインへの切替を出さない。 */
 body.black-only #publicTabs .calculator-switch,body.black-only #viewer .extra-access{display:none;}
 body.black-only #publicTabs{margin-bottom:10px;}
+
+#viewer.hidden-mode :is(.craft-labor,.stock-pro-labor){border:1px solid #55595e;border-radius:9px;padding:7px 9px;background:#25282c;overflow-wrap:anywhere;}
+#viewer.hidden-mode .craft-labor{flex-wrap:wrap;gap:3px 8px;}
+#viewer.hidden-mode .craft-labor strong{color:#ffd991;font-variant-numeric:tabular-nums;font-size:.95rem;}
+#viewer.hidden-mode .stock-pro-labor{color:#ffd991;margin:4px 0;font-variant-numeric:tabular-nums;}
