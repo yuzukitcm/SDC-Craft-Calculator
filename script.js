@@ -179,13 +179,15 @@ function announceRecipeSave(target){
 // 閲覧画面：各パーツの個数から素材を合算する。BigIntで整数精度を保持。
 function compute(entries,weights={},source=null){
  const map=new Map(),intermediates=new Map(),warnings=new Set();let count=0n,grams=0n;const missing=[];
- const merge=(to,from,q)=>{for(const [name,qty] of from)to.set(name,(to.get(name)||0n)+qty*q);};
+ if(source){
+  const plan=stockBatchPlan(entries,source);
+  for(const [name,n] of plan.raw)map.set(name,n);
+  for(const [name,n] of plan.intermediates)intermediates.set(name,n);
+  for(const name of plan.warnings)warnings.add(name);
+ }
  for(const {recipe,q} of entries){
   if(!q)continue;const qty=BigInt(q);count+=qty;
-  if(!source){merge(map,stockMaterials(recipe),qty);continue;}
-  const {expanded}=registeredRecipePlan(recipe,source);
-  merge(map,expanded.raw,qty);merge(intermediates,expanded.intermediates,qty);
-  for(const name of expanded.warnings)warnings.add(name);
+  if(!source)for(const [name,n] of stockMaterials(recipe))map.set(name,(map.get(name)||0n)+n*qty);
  }
  if(weights!==null)for(const [name,amount] of map){const g=Object.hasOwn(weights,name)?weightGrams(weights[name]):null;if(g===null)missing.push(name);else grams+=g*amount;}
  return {map,count,grams,missing,intermediates,warnings};
@@ -334,22 +336,6 @@ function stockAmount(raw){
  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value))return null;
  return BigInt(value.replaceAll(',',''));
 }
-function stockCraftLimit(needs,stock){
- const rows=[];
- let count=null;
- for(const [name,required] of needs){
-  const have=stockAmount(stock.get(name));
-  if(have===null)return null;
-  const possible=have/required;
-  if(count===null||possible<count)count=possible;
-  rows.push({name,required,have});
- }
- count??=0n;
- return {count,rows,missing:stockMissing(rows,count+1n)};
-}
-function stockMissing(rows,target){
- return rows.map(row=>({...row,missing:row.required*target-row.have})).filter(row=>row.missing>0n);
-}
 // Expand finished parts all the way to raw materials. Intermediate stock is not assumed.
 function stockMaterials(recipe){
  const result=new Map();
@@ -371,17 +357,6 @@ function recipeLabor(recipe){
  return match?BigInt(match[1].replaceAll(',','')):null;
 }
 const laborLabel='必要労働力（中間素材込み）';
-function recipeLaborPlan(recipe,expanded,index){
- const unknown=new Set(expanded.warnings);
- let amount=0n,known=false;
- function add(name,value,count){
-  if(value===null||value===undefined){unknown.add(name);return;}
-  known=true;amount+=value*count;
- }
- add(recipe.name,recipeLabor(recipe),1n);
- for(const [name,count] of expanded.intermediates)add(name,index.rows.get(name)?.labor,count);
- return {amount,known,unknown};
-}
 function formatLabor(plan,multiplier=1n){
  if(!plan.unknown.size)return fmt(plan.amount*multiplier);
  return (plan.known?'登録済み '+fmt(plan.amount*multiplier)+' ／ ':'')+'未設定：'+[...plan.unknown].join('、');
@@ -402,97 +377,112 @@ function renderCraftLabor(hasSelection){
  $('laborTotal').textContent=formatLabor(plan);
  $('potionTotal').textContent=formatPotions(plan);
 }
-let recipeSource,recipeLookup,recipePlans;
-function registeredRecipePlan(recipe,source){
- if(source!==recipeSource||!recipePlans){
-  recipeSource=source;recipeLookup=stockRecipeIndex(allCategories(source));recipePlans=new WeakMap();
- }
- if(!recipePlans.has(recipe)){
-  const expanded=stockExpansion(recipe,recipeLookup);
-  recipePlans.set(recipe,{expanded,labor:recipeLaborPlan(recipe,expanded,recipeLookup)});
- }
- return recipePlans.get(recipe);
-}
+let recipeSource,recipeLookup;
 function expansionWarning(warnings){
- return warnings.size?'同名レシピの競合や循環で展開できない素材（必要素材にそのまま計上）：'+[...warnings].join('、'):'';
+ return warnings.size?'レシピの競合や循環で展開できない素材（必要素材にそのまま計上）：'+[...warnings].join('、'):'';
 }
-function selectedLabor(entries,source){
- const total={amount:0n,known:false,unknown:new Set()};
- for(const {recipe,q} of entries){
-  if(!q)continue;
-  const {labor:plan}=registeredRecipePlan(recipe,source);
-  total.known||=plan.known;total.amount+=plan.amount*BigInt(q);
-  for(const key of plan.unknown)total.unknown.add(key);
- }
- return total;
+function recipeOutputName(name){
+ const match=name.normalize('NFKC').trim().match(/^(.+?)\s*[x×]\s*([1-9]\d*)$/iu);
+ return match?{base:match[1].trim(),output:BigInt(match[2])}:null;
 }
 function stockRecipeIndex(categories){
- const rows=new Map(),ambiguous=new Set();
+ const rows=new Map(),ambiguous=new Set(),batches=new Map(),spellings=new Map();
+ const key=name=>name.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,'');
+ const signature=materials=>JSON.stringify([...materials].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([name,n])=>[name,String(n)]));
+ function register(into,name,row,conflicts){
+  const old=into.get(name);
+  if(!old||row.output<old.output){into.set(name,row);conflicts.delete(name);return;}
+  if(row.output!==old.output)return;
+  if(old.signature!==row.signature){conflicts.add(name);return;}
+  if(old.labor!==row.labor)into.set(name,{...old,labor:null});
+ }
+ const batchConflicts=new Set();
  for(const category of categories)for(const recipe of category.recipes){
-  const materials=stockMaterials(recipe),signature=JSON.stringify([...materials].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([name,n])=>[name,String(n)]));
-  const existing=rows.get(recipe.name);
-  if(existing&&existing.signature!==signature){ambiguous.add(recipe.name);continue;}
-  const labor=recipeLabor(recipe);
-  rows.set(recipe.name,{materials,signature,labor:existing&&existing.labor!==labor?null:labor});
+  const materials=stockMaterials(recipe),named=recipeOutputName(recipe.name);
+  const noteOutput=String(recipe.description??'').normalize('NFKC').trim().match(/^[x×]\s*([1-9]\d*)$/iu);
+  const row={materials,signature:signature(materials),output:named?.output??(noteOutput?BigInt(noteOutput[1]):1n),labor:recipeLabor(recipe)};
+  // Differing exact recipes are ambiguous (including differing declared outputs).
+  const prior=rows.get(recipe.name);
+  if(prior&&prior.output!==row.output)ambiguous.add(recipe.name);
+  else if(!ambiguous.has(recipe.name))register(rows,recipe.name,row,ambiguous);
+  if(named)register(batches,named.base,row,batchConflicts);
  }
- // A recipe labelled ×1 can supply a same-name ingredient, one unit per craft.
- // Never infer the output or mix recipes labelled ×2 or above.
- const single=new Map(),singleConflicts=new Set();
- for(const [name,row] of rows){
-  const base=name.match(/^(.+?)\s*[xXｘＸ×]\s*[1１]$/u)?.[1].trim();
-  if(!base||rows.has(base)||ambiguous.has(base))continue;
-  if(ambiguous.has(name)){singleConflicts.add(base);continue;}
-  const old=single.get(base);
-  if(old&&old.signature!==row.signature){singleConflicts.add(base);continue;}
-  single.set(base,old&&old.labor!==row.labor?{...row,labor:null}:row);
+ for(const [name,row] of batches)if(!rows.has(name)&&!ambiguous.has(name)){
+  if(batchConflicts.has(name))ambiguous.add(name);else rows.set(name,row);
  }
- for(const [base,row] of single)if(!singleConflicts.has(base))rows.set(base,row);
- for(const base of singleConflicts)ambiguous.add(base);
- for(const name of ambiguous)rows.delete(name);
- return {rows,ambiguous};
+ for(const name of new Set([...rows.keys(),...ambiguous])){
+  const k=key(name);const old=spellings.get(k);
+  spellings.set(k,old===undefined?name:old===name?old:null);
+ }
+ return {rows,ambiguous,resolve(name){
+  if(rows.has(name)||ambiguous.has(name))return {name,row:ambiguous.has(name)?null:rows.get(name),blocked:ambiguous.has(name)};
+  const alias=spellings.get(key(name));
+  if(alias===undefined)return {name};
+  if(alias===null)return {name,blocked:true};
+  return {name:alias,row:ambiguous.has(alias)?null:rows.get(alias),blocked:ambiguous.has(alias)};
+ }};
 }
-function stockExpansion(recipe,index){
- const direct=stockMaterials(recipe),blocked=new Set(index.ambiguous),visited=new Set(),path=[];
+function stockBatchPlan(picks,source,multiplier=1n){
+ if(source!==recipeSource||!recipeLookup){
+  recipeSource=source;recipeLookup=stockRecipeIndex(allCategories(source));
+ }
+ const index=recipeLookup,raw=new Map(),intermediates=new Map(),warnings=new Set(),demand=new Map();
+ const labor={amount:0n,known:false,unknown:new Set()};
+ function add(map,name,q){map.set(name,(map.get(name)||0n)+q);}
+ function spend(name,amount,q){
+  if(amount==null){labor.unknown.add(name);return;}
+  labor.known=true;labor.amount+=amount*q;
+ }
+ const edges=new Map(),visited=new Set(),path=[],cycles=new Set(),order=[];
  function scan(name){
-  if(blocked.has(name))return;
-  if(name===recipe.name){blocked.add(name);return;}
-  const i=path.indexOf(name);
-  if(i>=0){for(const n of path.slice(i))blocked.add(n);return;}
-  if(visited.has(name)||!index.rows.has(name))return;
-  path.push(name);
-  for(const n of index.rows.get(name).materials.keys())scan(n);
-  path.pop();visited.add(name);
+  const resolved=index.resolve(name),id=resolved.name;
+  const at=path.indexOf(id);
+  if(at>=0){for(const node of path.slice(at))cycles.add(node);return;}
+  if(visited.has(id)||!resolved.row)return;
+  path.push(id);
+  const children=[...resolved.row.materials].map(([child,q])=>[index.resolve(child),q]);
+  edges.set(id,children);
+  for(const [child] of children)scan(child.name);
+  path.pop();visited.add(id);order.push(resolved);
  }
- for(const n of direct.keys())scan(n);
- const warnings=new Set(),memo=new Map();
- function accumulate(dest,source,factor){for(const [n,q] of source)dest.set(n,(dest.get(n)||0n)+q*factor);}
- function expand(name){
-  if(memo.has(name))return memo.get(name);
-  const row=index.rows.get(name);
-  if(blocked.has(name))warnings.add(name);
-  if(!row||blocked.has(name))return {raw:new Map([[name,1n]]),intermediates:new Map()};
-  const result={raw:new Map(),intermediates:new Map()};
-  for(const [n,q] of row.materials){
-   const child=expand(n);accumulate(result.raw,child.raw,q);accumulate(result.intermediates,child.intermediates,q);
+ function require(part,q){
+  if(part.blocked||cycles.has(part.name)){warnings.add(part.name);labor.unknown.add(part.name);}
+  if(!part.row||cycles.has(part.name))add(raw,part.name,q);else add(demand,part.name,q);
+ }
+ const direct=[];
+ for(const {recipe,q} of picks){
+  const count=BigInt(q)*multiplier;if(count<=0n)continue;
+  spend(recipe.name,recipeLabor(recipe),count);
+  for(const [name,n] of stockMaterials(recipe)){
+   direct.push([index.resolve(name),n*count]);scan(name);
   }
-  result.intermediates.set(name,1n);memo.set(name,result);return result;
  }
- const raw=new Map(),intermediates=new Map();
- for(const [n,q] of direct){const child=expand(n);accumulate(raw,child.raw,q);accumulate(intermediates,child.intermediates,q);}
- return {raw,intermediates,warnings};
+ for(const [part,q] of direct)require(part,q);
+ // Parents precede children, so shared intermediate demand is rounded just once.
+ for(const {name,row} of order.reverse()){
+  const needed=demand.get(name);if(!needed)continue;
+  const crafts=(needed+row.output-1n)/row.output;
+  add(intermediates,name,crafts*row.output);spend(name,row.labor,crafts);
+  for(const [child,n] of edges.get(name))require(child,n*crafts);
+ }
+ return {raw,intermediates,warnings,labor};
 }
+function selectedLabor(entries,source){return stockBatchPlan(entries,source).labor;}
 function stockPickerTerms(value){return searchKey(value).trim().split(/\s+/).filter(Boolean);}
 function stockPickerMatches(key,terms){return terms.every(term=>key.includes(term));}
-// A set uses each selected part's quantity once and draws from one shared stock.
-function stockBatchPlan(picks,source){
- const raw=new Map(),intermediates=new Map(),warnings=new Set();
- function add(into,from,q){for(const [name,n] of from)into.set(name,(into.get(name)||0n)+n*q);}
- for(const {recipe,q} of picks){
-  const {expanded}=registeredRecipePlan(recipe,source);
-  add(raw,expanded.raw,q);add(intermediates,expanded.intermediates,q);
-  for(const name of expanded.warnings)warnings.add(name);
+function stockBatchLimit(stock,one,planAt){
+ const have=new Map();
+ for(const name of one.raw.keys()){
+  const amount=stockAmount(stock.get(name));if(amount===null)return null;
+  have.set(name,amount);
  }
- return {raw,intermediates,warnings,labor:selectedLabor(picks,source)};
+ if(!have.size)return {count:0n,have};
+ const enough=plan=>[...plan.raw].every(([name,n])=>(have.get(name)??0n)>=n);
+ if(!enough(one))return {count:0n,have};
+ let lo=1n,hi=2n;
+ while(enough(planAt(hi))){lo=hi;hi*=2n;}
+ while(hi-lo>1n){const mid=(lo+hi)/2n;if(enough(planAt(mid)))lo=mid;else hi=mid;}
+ return {count:lo,have};
 }
 function renderStockReverse(root,categories){
  refreshStockLabor=null;
@@ -573,7 +563,8 @@ function renderStockReverse(root,categories){
    for(const {amount} of fields.values())amount.textContent='';
    return;
   }
-  const summary=stockCraftLimit(p.raw,stockReverse.stock);
+  const planAt=n=>n===1n?p:stockBatchPlan(picks,data,n);
+  const summary=stockBatchLimit(stockReverse.stock,p,planAt);
   if(!summary){result.textContent='在庫は0以上の整数で入力してください。';return;}
   const units=multi?' セット':' 個';
   result.textContent='素材だけなら最大 '+fmt(summary.count)+units+'作れます';
@@ -583,12 +574,13 @@ function renderStockReverse(root,categories){
   }
   if(invalid){next.textContent='目標は1〜'+fmt(MAX)+'個の整数で入力してください。';return;}
   const requested=multi?1n:picks[0].target??(summary.count+1n);
-  const missing=stockMissing(summary.rows,requested).map(({name,missing})=>[name,missing]);
-  const builds=sorted(p.intermediates).map(([name,n])=>[name,n*requested]);
+  const targetPlan=planAt(requested);
+  const missing=sorted(targetPlan.raw).map(([name,n])=>[name,n-(summary.have.get(name)??0n)]).filter(([,n])=>n>0n);
+  const builds=sorted(targetPlan.intermediates);
   next.textContent=(multi?'入力した内訳（1セット）':fmt(requested)+' 個分')+'：'+(missing.length?'追加で集める原材料':'原材料はそろっています');
   displayRows(shortages,missing);displayRows(steps,builds);stepsTitle.hidden=steps.hidden=!builds.length;
-  labor.textContent=laborLabel+'：'+formatLabor(p.labor,requested);
-  potions.textContent='労働力ポーション（500回復／本）：'+formatPotions(p.labor,requested);
+  labor.textContent=laborLabel+'：'+formatLabor(targetPlan.labor);
+  potions.textContent='労働力ポーション（500回復／本）：'+formatPotions(targetPlan.labor);
   labor.hidden=potions.hidden=false;copyButton.disabled=false;
   copyLines=[...picks.map(({recipe,q})=>recipe.name+' × '+fmt(q*requested)),next.textContent,labor.textContent,potions.textContent,...(builds.length?['【作る中間素材】',...builds.map(([name,n])=>name+' × '+fmt(n))]:[]),...(missing.length?['【追加で集める原材料】',...missing.map(([name,n])=>name+' × '+fmt(n))]:[]),...(warning.textContent?[warning.textContent]:[])];
  }
@@ -596,7 +588,7 @@ function renderStockReverse(root,categories){
   const names=new Map();
   for(const {pick} of rows){
    const recipe=entries.get(pick.key);if(!recipe)continue;
-   for(const [name] of registeredRecipePlan(recipe,data).expanded.raw)names.set(name,0n);
+   for(const [name] of stockBatchPlan([{recipe,q:1n}],data).raw)names.set(name,0n);
   }
   list.replaceChildren();fields=new Map();
   for(const [name] of sorted(names)){
