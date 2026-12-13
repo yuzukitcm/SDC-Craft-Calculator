@@ -1040,3 +1040,8 @@ body.black-only #publicTabs{margin-bottom:10px;}
 .material-match-hint{margin:2px 0 4px;font-size:.8rem;}
 .material-match-choices{display:flex;flex-wrap:wrap;gap:4px;}
 .material-match-choices button.material-match-option{max-width:100%;min-height:32px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:4px 8px;font-size:.84rem;}
+
+.material-input-bar{display:flex;align-items:flex-end;gap:5px;flex-wrap:wrap;}
+.material-input-bar .material-input-label{flex:1 1 120px;min-width:0;}
+.material-input-bar button{white-space:nowrap;}
+.material-match-choices{max-height:9rem;overflow:auto;align-content:start;}

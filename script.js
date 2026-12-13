@@ -800,15 +800,6 @@ function registerMaterial(){
   edited();editor();field.value='';message.textContent='「'+name+'」を登録しました。パーツの素材名から選べます。公開（保存）で確定します。';field.focus();
  }catch(e){message.textContent=e.message;}
 }
-function fillMaterialSelect(select,value){
- select.replaceChildren();
- const first=el('option','','素材を選択してください');first.value='';select.append(first);
- for(const name of materialNames(data)){const option=el('option','',name);option.value=name;select.append(option);}
- select.value=String(value||'').trim();
-}
-function updateMaterialSelects(){
- for(const select of $('editor').querySelectorAll('select.material-select'))fillMaterialSelect(select,select.value);
-}
 function matchMaterialNames(names,query,limit=8){
  const typed=String(query??'').trim(),key=searchKey(typed).replace(/\s+/g,'');
  if(!key)return [];
@@ -819,65 +810,81 @@ function matchMaterialNames(names,query,limit=8){
  }).filter(x=>x.rank<4).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'ja')).slice(0,limit).map(x=>x.name);
 }
 function materialField(material){
- const wrap=el('div','material-name-editor'),label=el('label','','素材名'),select=el('select','material-select');
- select.disabled=busy;fillMaterialSelect(select,material.name);
- function useMaterial(name){
-  const previous=materialNames(data);
-  material.name=name;retainMaterialNames(data,previous);
-  fillMaterialSelect(select,name);
-  edited();renderWeights();updateMaterialSelects();
- }
- select.onchange=()=>{if(!busy)useMaterial(select.value);};
- label.append(select);wrap.append(label);
- const direct=el('details','material-direct'),open=el('summary','','＋ 素材名を手入力');
- const form=el('div','material-direct-fields'),nameLabel=el('label','','素材名を検索・入力'),input=el('input');
- Object.assign(input,{type:'text',autocomplete:'off',placeholder:'例：ぷら、スクラップ',spellcheck:false,disabled:busy});
- const matches=el('div','material-match'),choices=el('div','material-match-choices'),matchHint=el('p','muted material-match-hint');
- matches.hidden=true;matchHint.setAttribute('role','status');choices.setAttribute('role','group');choices.setAttribute('aria-label','登録済みの素材候補');matches.append(matchHint,choices);
+ const wrap=el('div','material-name-editor'),label=el('label','material-input-label','素材名'),input=el('input','material-name-input');
+ Object.assign(input,{type:'text',value:material.name??'',autocomplete:'off',placeholder:'素材名を入力・検索',spellcheck:false,disabled:busy});
+ const bar=el('div','material-input-bar'),matches=el('div','material-match'),choices=el('div','material-match-choices');
  const status=el('p','muted material-direct-status');status.setAttribute('role','status');status.hidden=true;
- let options=[];
- function choose(name,create=false){
+ const hint=el('p','muted material-match-hint');hint.setAttribute('role','status');
+ choices.setAttribute('role','group');choices.setAttribute('aria-label','登録済みの素材候補');
+ let options=[],listAll=false;
+ function setOpen(on){matches.hidden=!on;browse.setAttribute('aria-expanded',String(on));}
+ function pending(){return input.value.trim()!==String(material.name??'').trim();}
+ function finish(name,create=false){
   if(busy||!name)return;
-  const isNew=create&&addMaterialToCatalog(data,name);
-  useMaterial(name);
-  input.value='';apply.disabled=true;direct.open=false;
-  matches.hidden=true;choices.replaceChildren();options=[];
-  status.textContent=isNew?'「'+name+'」を登録して選択しました。':'登録済みの「'+name+'」を選択しました。';
-  status.hidden=false;select.focus();
+  const previous=materialNames(data),isNew=create&&addMaterialToCatalog(data,name);
+  material.name=name;retainMaterialNames(data,previous);
+  input.value=name;delete input.dataset.materialPending;addNew.hidden=true;setOpen(false);
+  status.hidden=false;status.textContent=isNew?'「'+name+'」を登録して選択しました。':'「'+name+'」を選択しました。';
+  edited();renderWeights();input.focus();
  }
- const apply=btn('登録して使う','',()=>choose(input.value.trim(),true));apply.disabled=true;
- function updateCandidates(){
-  const query=input.value.trim();
-  apply.disabled=busy||!query;status.hidden=true;
-  matches.hidden=!query;choices.replaceChildren();
-  const names=matchMaterialNames(materialNames(data),query);
-  matchHint.textContent=names.length?'登録済みの候補':'一致する素材なし。新規なら「登録して使う」。';
-  options=names.map(name=>btn(name,'material-match-option',()=>choose(name)));
+ function showCandidates(all=false){
+  listAll=all;
+  const typed=input.value.trim(),known=materialNames(data);
+  const names=all||!typed?known:matchMaterialNames(known,typed);
+  choices.replaceChildren();
+  hint.textContent=names.length?(all||!typed?'登録済みの素材一覧':'登録済みの候補'):'一致する素材なし。新しい名前なら「新規登録」を押してください。';
+  options=names.map(name=>btn(name,'material-match-option',()=>finish(name)));
   for(const [i,option] of options.entries()){
    option.onkeydown=e=>{
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Escape'){
-     const target=e.key==='ArrowDown'?options[i+1]:e.key==='ArrowUp'?(options[i-1]||input):input;
-     if(target){e.preventDefault();target.focus();}
-    }
+    const t=e.key==='ArrowDown'?options[i+1]:e.key==='ArrowUp'?(options[i-1]||input):null;
+    if(t){e.preventDefault();t.focus();}
    };
    choices.append(option);
   }
+  setOpen(true);
  }
- input.oninput=updateCandidates;input.oncompositionend=updateCandidates;
+ const browse=btn('▾','material-browse',()=>{
+  if(busy)return;
+  if(!matches.hidden&&listAll){setOpen(false);return;}
+  showCandidates(true);
+ });
+ browse.setAttribute('aria-label','登録済み素材の一覧');browse.setAttribute('aria-expanded','false');browse.disabled=busy;
+ const addNew=btn('新規登録','',()=>finish(input.value.trim(),true));addNew.hidden=true;addNew.disabled=busy;
+ function onType(){
+  const typed=input.value.trim(),dirtyName=pending(),known=materialNames(data);
+  if(dirtyName)input.dataset.materialPending='true';else delete input.dataset.materialPending;
+  addNew.hidden=!typed||known.includes(typed);status.hidden=!dirtyName;
+  status.textContent=typed?'候補を選ぶか、新規登録してください。':'素材名を入力してください。';
+  showCandidates();
+ }
+ input.oninput=onType;input.oncompositionend=onType;
  input.onkeydown=e=>{
   if(e.isComposing||e.keyCode===229)return;
-  if(e.key==='ArrowDown'&&options.length){e.preventDefault();options[0].focus();}
+  if(e.key==='ArrowDown'){
+   if(matches.hidden)showCandidates();
+   if(options.length){e.preventDefault();options[0].focus();}
+  }
   if(e.key==='Enter'){
    e.preventDefault();
    const typed=input.value.trim();if(!typed)return;
-   const exact=options.find(option=>option.textContent===typed);
-   if(exact)choose(typed);
-   else if(options.length)options[0].focus();
-   else choose(typed,true);
+   if(materialNames(data).includes(typed))finish(typed);
+   else if(!matches.hidden&&options.length)options[0].focus();
   }
  };
- direct.ontoggle=()=>{if(direct.open&&!busy){if(input.value.trim())updateCandidates();input.focus();}};
- nameLabel.append(input);form.append(nameLabel,apply);direct.append(open,form,matches);wrap.append(direct,status);return wrap;
+ wrap.onkeydown=e=>{
+  if(e.key!=='Escape'||e.isComposing)return;
+  if(matches.hidden&&!pending())return;
+  e.preventDefault();input.value=material.name??'';delete input.dataset.materialPending;
+  addNew.hidden=status.hidden=true;setOpen(false);input.focus();
+ };
+ wrap.onfocusout=e=>{if(!wrap.contains(e.relatedTarget))setOpen(false);};
+ matches.hidden=true;
+ label.append(input);bar.append(label,browse,addNew);matches.append(hint,choices);wrap.append(bar,matches,status);
+ return wrap;
+}
+function checkPendingMaterialNames(){
+ const input=$('editor').querySelector('input[data-material-pending="true"]');
+ if(input){input.focus();throw Error('手入力した素材名を、候補から選ぶか新規登録してください。');}
 }
 function renderWeights(){
  const root=$('weightEditor');root.replaceChildren();
@@ -1069,6 +1076,7 @@ function publish(){
  if(busy||!data)return;
  closeConfirmation();
  try{
+  checkPendingMaterialNames();
   const c=config(),clean=validate(data);
   if(editTarget!==c.target)throw Error('保存先が変わっています。先にGitHubから最新レシピを取得してください。');
   pendingPublish={target:c.target,wanted:snapshot(clean)};
@@ -1084,6 +1092,7 @@ async function executePublish(){
  if(busy||!pendingPublish||!data)return;
  let c,clean;
  try{
+  checkPendingMaterialNames();
   c=config();clean=validate(data);
   if(editTarget!==c.target||pendingPublish.target!==c.target||pendingPublish.wanted!==snapshot(clean))throw Error('編集内容または保存先が変わりました。もう一度公開（保存）を押してください。');
  }catch(e){closeConfirmation();status('保存できません：'+e.message,'error');return;}
