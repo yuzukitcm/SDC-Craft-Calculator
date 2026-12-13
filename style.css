@@ -962,3 +962,34 @@ body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity h1{
  line-height:1.23;
 }
 body:has(#viewer.hidden-mode:not([hidden])) footer .footer-hidden-label{display:inline;}
+
+/* Dedicated polishing: keep graphite and silver, give numbers and actions priority. */
+#viewer.hidden-mode .hidden-workspace-nav{padding-inline:clamp(10px,2vw,20px);}
+#viewer.hidden-mode .hidden-workspace-label{letter-spacing:.10em;}
+#viewer.hidden-mode #partSearch{background:#202225;color:#f2f3f4;border-color:#646972;}
+#viewer.hidden-mode #partSearch::placeholder{color:#b5bac1;}
+#viewer.hidden-mode #recipes{scrollbar-color:#8c929a #242629;}
+#viewer.hidden-mode :is(.quantity input,#totals strong,.mini-stats strong,.weight-total strong,.stock-pro-shortages strong){font-variant-numeric:tabular-nums;}
+#viewer.hidden-mode .hidden-tool-grid{max-width:1120px;}
+#viewer.hidden-mode #stockReverse{
+ padding:clamp(14px,2.1vw,26px);
+ background:linear-gradient(155deg,#34373b 0%,#2b2d30 42%,#242628 100%);
+}
+#viewer.hidden-mode #stockReverse h3{font-size:clamp(19px,2.1vw,25px);}
+#viewer.hidden-mode .stock-pro-form{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px 14px;margin-top:14px;}
+#viewer.hidden-mode #stockReverse .stock-pro-form .stock-reverse-fields{grid-column:1/-1;margin-top:3px;}
+#viewer.hidden-mode #stockReverse .stock-pro-form input{margin-top:0;min-height:42px;}
+#viewer.hidden-mode .stock-pro-overview{padding:10px 14px;margin:14px 0 10px;border:1px solid #60666d;border-radius:10px;background:#202224;}
+#viewer.hidden-mode #stockReverse .stock-reverse-result{font-size:clamp(19px,2.7vw,30px);font-variant-numeric:tabular-nums;line-height:1.25;margin:5px 0;}
+#viewer.hidden-mode .stock-pro-next{color:#e3e5e8;}
+#viewer.hidden-mode .stock-pro-shortages{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));list-style:none;padding:0;margin:0 0 4px;}
+#viewer.hidden-mode .stock-pro-shortages li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;padding:6px 8px;border-radius:6px;background:#34373b;color:#f2f3f4;}
+#viewer.hidden-mode .stock-pro-shortages strong{color:#ffd991;}
+#viewer.hidden-mode .stock-pro-actions{display:flex;flex-wrap:wrap;gap:7px;}
+#viewer.hidden-mode .stock-pro-actions button{min-height:40px;}
+#viewer.hidden-mode .stock-pro-copy{width:100%;color:#f2f3f4;background:#202225;border:1px solid #666b72;border-radius:6px;padding:8px;}
+#viewer.hidden-mode #stockReverse .stock-pro-status:empty,#viewer.hidden-mode #stockReverse .stock-pro-next:empty{display:none;}
+@media(max-width:530px){
+ #viewer.hidden-mode .stock-pro-form{grid-template-columns:minmax(0,1fr);}
+ #viewer.hidden-mode .stock-pro-actions button{flex:1 1 140px;}
+}

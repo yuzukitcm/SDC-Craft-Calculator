@@ -278,7 +278,7 @@ function recalc(){
  updateViewerFilters();scheduleMaterialFit();
 }
 // 黒市民向け：同じ名前の必要素材を合算して、在庫の最小商を求める。
-const stockReverse={stock:new Map(),selected:''};
+const stockReverse={stock:new Map(),selected:'',goal:''};
 let hiddenWorkspaceView='craft';
 function stockAmount(raw){
  const value=String(raw??'').normalize('NFKC').trim();
@@ -297,35 +297,72 @@ function stockCraftLimit(needs,stock){
   rows.push({name,required,have});
  }
  count??=0n;
- return {count,missing:rows.map(row=>({...row,missing:row.required*(count+1n)-row.have})).filter(row=>row.missing>0n)};
+ return {count,rows,missing:stockMissing(rows,count+1n)};
+}
+function stockMissing(rows,target){
+ return rows.map(row=>({...row,missing:row.required*target-row.have})).filter(row=>row.missing>0n);
 }
 function renderStockReverse(root,categories){
  if(activeMode!=='hidden'||!extraUnlocked)return;
- const details=el('article','panel stock-reverse'),list=el('div','stock-reverse-fields'),result=el('p','stock-reverse-result'),next=el('p','muted'),select=el('select');
- details.id='stockReverse';
+ const card=el('article','panel stock-reverse'),form=el('div','stock-pro-form'),overview=el('div','stock-pro-overview');
+ const list=el('div','stock-reverse-fields'),result=el('p','stock-reverse-result'),next=el('p','stock-pro-next'),shortages=el('ul','stock-pro-shortages');
+ const select=el('select'),goal=el('input'),status=el('p','muted stock-pro-status'),fallback=el('textarea','stock-pro-copy');
+ card.id='stockReverse';
  const field=el('label','stock-reverse-select','逆算するパーツ');field.append(select);
+ const goalField=el('label','stock-reverse-select','作りたい個数（任意）');goalField.append(goal);
+ Object.assign(goal,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:12,placeholder:'未入力なら次の1個',value:stockReverse.goal});
+ Object.assign(fallback,{readOnly:true,rows:4,hidden:true});fallback.setAttribute('aria-label','コピー用の必要素材');
  const entries=new Map(),placeholder=el('option','','パーツを選択');placeholder.value='';select.append(placeholder);
  for(const [ci,c] of categories.entries()){
   if(!c.recipes.length)continue;
   const group=el('optgroup');group.label=c.name;
   for(const [ri,recipe] of c.recipes.entries()){
-   const key=JSON.stringify([ci,ri,c.name,recipe.name]),item=el('option','',recipe.name);item.value=key;
+   const key=JSON.stringify([ci,ri,c.name,recipe.name]),item=el('option','',''+recipe.name);item.value=key;
    entries.set(key,recipe);group.append(item);
   }
   select.append(group);
  }
  select.disabled=!entries.size;select.value=entries.has(stockReverse.selected)?stockReverse.selected:'';
- result.setAttribute('role','status');
+ result.setAttribute('role','status');status.setAttribute('role','status');
+ let latest=null,lines=[];
+ const copyButton=btn('不足素材をコピー','',async()=>{
+  const recipe=entries.get(select.value);if(!recipe||!lines.length)return;
+  const value=[recipe.name+'：'+next.textContent,...lines.map(row=>row.name+' × '+fmt(row.missing))].join('\n');
+  try{await navigator.clipboard.writeText(value);status.textContent='不足素材をコピーしました。';}
+  catch{fallback.hidden=false;fallback.value=value;fallback.focus();fallback.select();status.textContent='選択したテキストをコピーしてください。';}
+ });
+ const apply=btn('最大数をクラフトに反映','primary',()=>{
+  const entry=inputs.find(item=>item.recipe===entries.get(select.value));
+  if(!entry||!latest||latest.count<=0n||latest.count>BigInt(MAX))return;
+  entry.update(Number(latest.count));
+  setHiddenWorkspaceView('craft');$('hiddenCraftView').focus({preventScroll:true});
+ });
+ const reset=btn('在庫をクリア','subtle-button',()=>{stockReverse.stock.clear();renderFields();});
+ const actions=el('div','stock-pro-actions');actions.append(apply,copyButton,reset);
  function refreshOutcome(needs,fields){
+  status.textContent='';fallback.hidden=true;shortages.replaceChildren();lines=[];
+  copyButton.disabled=true;apply.disabled=true;
   for(const [name,input] of fields)input.setAttribute('aria-invalid',String(stockAmount(stockReverse.stock.get(name))===null));
   const summary=stockCraftLimit(needs,stockReverse.stock);
+  latest=summary;
+  const rawGoal=goal.value.trim(),target=rawGoal?stockAmount(rawGoal):null;
+  const badGoal=Boolean(rawGoal)&&(target===null||target<1n||target>BigInt(MAX));
+  goal.setAttribute('aria-invalid',String(badGoal));
   if(!summary){result.textContent='在庫は0以上の整数で入力してください。';next.textContent='';return;}
-  result.textContent='最大 '+fmt(summary.count)+' 個 作れます';
-  next.textContent='あと1個作るには：'+summary.missing.map(row=>row.name+' × '+fmt(row.missing)).join('、');
+  result.textContent='最大 '+fmt(summary.count)+' 個作れます';
+  apply.disabled=summary.count<=0n||summary.count>BigInt(MAX);
+  apply.textContent=apply.disabled?'最大数をクラフトに反映':fmt(summary.count)+' 個をクラフトに反映';
+  if(badGoal){next.textContent='目標は1〜'+fmt(MAX)+'個の整数で入力してください。';return;}
+  lines=target===null?summary.missing:stockMissing(summary.rows,target);
+  next.textContent=target===null?'あと1個作るための不足素材':lines.length?fmt(target)+' 個作るための不足素材':fmt(target)+' 個分の素材はそろっています';
+  for(const row of lines){const li=el('li');li.append(el('span','',row.name),el('strong','','× '+fmt(row.missing)));shortages.append(li);}
+  copyButton.disabled=!lines.length;
  }
  function renderFields(){
-  const recipe=entries.get(select.value);list.replaceChildren();result.textContent='';next.textContent='';
-  if(!recipe){result.textContent=entries.size?'パーツを選ぶと必要な素材の入力欄が出ます。':'逆算できるレシピがありません。';return;}
+  const recipe=entries.get(select.value);list.replaceChildren();shortages.replaceChildren();result.textContent='';next.textContent='';status.textContent='';fallback.hidden=true;
+  latest=null;lines=[];apply.disabled=true;apply.textContent='最大数をクラフトに反映';copyButton.disabled=true;reset.disabled=!recipe;goal.disabled=!recipe;goal.removeAttribute('aria-invalid');
+  goal.oninput=()=>{stockReverse.goal=goal.value;};
+  if(!recipe){result.textContent=entries.size?'パーツを選ぶと素材の入力欄が出ます。':'逆算できるレシピがありません。';return;}
   const needs=compute([{recipe,q:1}]).map,fields=new Map();
   for(const [name,required] of sorted(needs)){
    const row=el('label','stock-reverse-field'),title=el('span','',name),input=el('input');
@@ -334,12 +371,13 @@ function renderStockReverse(root,categories){
    input.oninput=()=>{stockReverse.stock.set(name,input.value);refreshOutcome(needs,fields);};
    row.append(title,input);list.append(row);fields.set(name,input);
   }
+  goal.oninput=()=>{stockReverse.goal=goal.value;refreshOutcome(needs,fields);};
   refreshOutcome(needs,fields);
  }
  select.onchange=()=>{stockReverse.selected=select.value;renderFields();};
- const reset=btn('在庫をクリア','subtle-button',()=>{stockReverse.stock.clear();renderFields();});
- details.append(el('h3','','手持ち素材から逆算'),el('p','muted','パーツごとの最大数を計算します。空欄は0。同時に作れる組み合わせの計算ではありません。'),field,list,result,next,reset);
- root.append(details);renderFields();
+ form.append(field,goalField,list);overview.append(result,next,shortages);
+ card.append(el('h3','','手持ち素材から逆算'),el('p','muted','パーツ単体の最大数を計算します。空欄の在庫は0として扱います。'),form,overview,actions,status,fallback);
+ root.append(card);renderFields();
 }
 // カテゴリ選択は表示のみ。全パーツの入力・素材合計はそのまま保持する。
 const categoryKey=(c,i)=>JSON.stringify([c.name,i]);
@@ -411,7 +449,7 @@ function switchMode(mode){
  activeMode=mode;setCompactViewerPane('parts');modeButtons();viewer(restoreModeQuantities(mode));$('recipes').scrollTop=0;
 }
 function lockExtra(){
- stockReverse.stock.clear();stockReverse.selected='';hiddenWorkspaceView='craft';
+ stockReverse.stock.clear();stockReverse.selected='';stockReverse.goal='';hiddenWorkspaceView='craft';
  switchMode('normal');extraUnlocked=false;modeQuantities.hidden.clear();categoryFilters.hidden=null;viewerFilters.hidden={query:'',selected:false};
  try{localStorage.removeItem(PREFIX+'extraUnlocked');}catch{}
  $('extraCode').value='';$('extraEntry').hidden=true;$('showExtra').setAttribute('aria-expanded','false');$('extraMessage').textContent='';modeButtons();
