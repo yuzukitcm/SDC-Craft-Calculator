@@ -361,7 +361,7 @@ function renderStockReverse(root,categories){
  const list=el('div','stock-reverse-fields'),result=el('p','stock-reverse-result'),next=el('p','stock-pro-next'),shortages=el('ul','stock-pro-shortages');
  const select=el('select'),goal=el('input'),status=el('p','muted stock-pro-status'),fallback=el('textarea','stock-pro-copy');
  const stepsTitle=el('p','stock-pro-steps-title','作る中間素材'),steps=el('ul','stock-pro-shortages stock-pro-intermediates'),warning=el('p','muted stock-pro-warning');
- const recipeIndex=stockRecipeIndex(categories);
+ const recipeIndex=stockRecipeIndex(categories.filter(category=>category.name==='中間素材'));
  card.id='stockReverse';
  const field=el('label','stock-reverse-select','逆算するパーツ');field.append(select);
  const goalField=el('label','stock-reverse-select','作りたい個数（任意）');goalField.append(goal);
