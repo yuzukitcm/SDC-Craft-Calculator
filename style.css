@@ -933,3 +933,32 @@ body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero::after,
  from{background-position:110% 0;}
  to{background-position:-10% 0;}
 }
+
+/* The dedicated calculator uses its own character in place of the SDC identity. */
+.hidden-hero-identity,.footer-hidden-label{display:none;}
+body:has(#viewer.hidden-mode:not([hidden])) .hero-inner{
+ grid-template-columns:minmax(0,1fr);
+}
+body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero :is(.hero-copy,.hero-art),
+body:has(#viewer.hidden-mode:not([hidden])) .footer-company{display:none;}
+body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity{
+ display:flex;
+ min-width:0;
+ align-items:center;
+ gap:clamp(10px,2vw,25px);
+ padding:4px 0;
+}
+body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity img{
+ display:block;
+ flex:none;
+ object-fit:contain;
+ width:auto;
+ height:clamp(62px,8.9vh,104px);
+ max-width:30vw;
+}
+body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity h1{
+ margin:0;
+ font-size:clamp(18px,2.5vw,30px);
+ line-height:1.23;
+}
+body:has(#viewer.hidden-mode:not([hidden])) footer .footer-hidden-label{display:inline;}
