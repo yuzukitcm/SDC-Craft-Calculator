@@ -1242,6 +1242,47 @@
               "amount": 10
             }
           ]
+        },
+        {
+          "name": "5.56x45弾",
+          "description": "x30",
+          "labor": 5,
+          "materials": [
+            {
+              "name": "精製鉄",
+              "amount": 3
+            }
+          ]
+        },
+        {
+          "name": ".45 ACP",
+          "description": "x30",
+          "labor": 5,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 15
+            },
+            {
+              "name": "プラスチック",
+              "amount": 15
+            }
+          ]
+        },
+        {
+          "name": "スイッチブレード",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 10
+            },
+            {
+              "name": "スチール",
+              "amount": 10
+            }
+          ]
         }
       ]
     }
