@@ -754,3 +754,17 @@ footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap
 footer .footer-company{min-width:0}
 footer .footer-emblem{display:block;flex:none;width:30px;height:30px;object-fit:contain;padding:2px;background:#cbd8e5;border-radius:5px}
 body:has(#viewer:not([hidden])) footer .footer-emblem{width:24px;height:24px}
+
+/* Reverse stock calculator, only mounted in the hidden craft view. */
+#stockReverse{margin:0 0 12px;padding:12px;overflow-wrap:anywhere;}
+#stockReverse summary{cursor:pointer;color:#d9efff;font-weight:700;}
+#stockReverse[open] summary{margin-bottom:10px;}
+#stockReverse p{margin:8px 0;}
+#stockReverse .stock-reverse-select{display:grid;gap:4px;}
+#stockReverse select,#stockReverse input{width:100%;min-width:0;}
+#stockReverse select{font:inherit;padding:8px;border:1px solid #355774;border-radius:6px;color:inherit;background:#142638;}
+#stockReverse .stock-reverse-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px;margin-top:8px;}
+#stockReverse .stock-reverse-field{display:grid;align-content:end;gap:4px;}
+#stockReverse .stock-reverse-field small{display:block;}
+#stockReverse .stock-reverse-result{color:#ffd47a;font-size:1.2rem;font-weight:700;}
+#stockReverse [aria-invalid=true]{outline:2px solid #ff9393;}
