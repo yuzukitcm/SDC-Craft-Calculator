@@ -991,6 +991,190 @@
           ]
         }
       ]
+    },
+    {
+      "name": "武器クラフト",
+      "recipes": [
+        {
+          "name": "XM3 Pistol",
+          "description": "",
+          "labor": 20,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 40
+            },
+            {
+              "name": "鉄",
+              "amount": 40
+            },
+            {
+              "name": "ゴム",
+              "amount": 30
+            }
+          ]
+        },
+        {
+          "name": "9mm",
+          "description": "x10",
+          "labor": 5,
+          "materials": [
+            {
+              "name": "鉄",
+              "amount": 15
+            },
+            {
+              "name": "銅",
+              "amount": 15
+            }
+          ]
+        },
+        {
+          "name": "ピストル",
+          "description": "",
+          "labor": 20,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 40
+            },
+            {
+              "name": "鉄",
+              "amount": 40
+            },
+            {
+              "name": "ゴム",
+              "amount": 30
+            }
+          ]
+        },
+        {
+          "name": "SMG",
+          "description": "",
+          "labor": 25,
+          "materials": [
+            {
+              "name": "ストック",
+              "amount": 5
+            },
+            {
+              "name": "プラスチック",
+              "amount": 50
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 40
+            }
+          ]
+        },
+        {
+          "name": "アサルトライフル",
+          "description": "",
+          "labor": 30,
+          "materials": [
+            {
+              "name": "ストック",
+              "amount": 5
+            },
+            {
+              "name": "鉄パイプ",
+              "amount": 8
+            },
+            {
+              "name": "プラスチック",
+              "amount": 75
+            },
+            {
+              "name": "スチール",
+              "amount": 75
+            }
+          ]
+        },
+        {
+          "name": "7.62x39mm弾",
+          "description": "x30",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "スチール",
+              "amount": 15
+            },
+            {
+              "name": "プラスチック",
+              "amount": 15
+            }
+          ]
+        },
+        {
+          "name": "ミニSMG",
+          "description": "",
+          "labor": 25,
+          "materials": [
+            {
+              "name": "ストック",
+              "amount": 8
+            },
+            {
+              "name": "プラスチック",
+              "amount": 50
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 65
+            },
+            {
+              "name": "鉄",
+              "amount": 30
+            }
+          ]
+        },
+        {
+          "name": "マイクロSMG",
+          "description": "",
+          "labor": 150,
+          "materials": [
+            {
+              "name": "ストック",
+              "amount": 10
+            },
+            {
+              "name": "鉄パイプ",
+              "amount": 10
+            },
+            {
+              "name": "鋳造スチール",
+              "amount": 20
+            },
+            {
+              "name": "アルミ合金",
+              "amount": 10
+            }
+          ]
+        },
+        {
+          "name": "APピストル",
+          "description": "",
+          "labor": 100,
+          "materials": [
+            {
+              "name": "アルミ合金",
+              "amount": 20
+            },
+            {
+              "name": "鋳造スチール",
+              "amount": 10
+            },
+            {
+              "name": "カーボンファイバー",
+              "amount": 10
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 50
+            }
+          ]
+        }
+      ]
     }
   ],
   "materialWeights": {
@@ -1008,6 +1192,7 @@
     "銅": 0.1
   },
   "materialCatalog": [
+    "アルミ合金",
     "カーボンファイバー",
     "ストック",
     "ロックピック",
@@ -1015,6 +1200,7 @@
     "空のNOSボトル",
     "上級ロックピック",
     "炭素",
+    "鋳造スチール",
     "鉄パイプ",
     "電子基板",
     "銅",
