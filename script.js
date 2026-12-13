@@ -5,7 +5,10 @@ const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('ja-JP');
 let data=null, baseline=null, editTarget=null, busy=false, totals=new Map(), inputs=[];
 let pendingPublish=null, pageCheckId=0;
 let pendingAction=null;
-let extraUnlocked=false, activeMode='normal';
+const BLACK_ONLY=new URLSearchParams(location.search).get('view')==='black';
+const RECIPE_SAVED_KEY=PREFIX+'recipe-saved';
+let extraUnlocked=false,activeMode=BLACK_ONLY?'hidden':'normal';
+let queuedRecipeRefresh=false,lastRecipeRefresh=0;
 const modeQuantities={normal:new Map(),hidden:new Map()};
 const categoryFilters={normal:null,hidden:null};
 // 文字列はtextContentで表示し、レシピにHTMLを混入させない。
@@ -138,9 +141,11 @@ function preservedQuantities(){
  for(const [k,n] of counts)if(n!==1)values.delete(k);
  return values;
 }
-async function refreshViewer(){
- const button=$('refreshRecipes'),e=$('recipeSource');if(button.disabled)return;
- button.disabled=true;e.textContent='最新レシピを取得中…';
+async function refreshViewer({silent=false,urgent=false}={}){
+ const button=$('refreshRecipes'),e=$('recipeSource');
+ if(button.disabled){if(urgent)queuedRecipeRefresh=true;return;}
+ lastRecipeRefresh=Date.now();
+ button.disabled=true;if(!silent)e.textContent='最新レシピを取得中…';
  try{
   const result=await loadWithSource();
   if(snapshot(result.data)!==snapshot(data)){
@@ -148,11 +153,28 @@ async function refreshViewer(){
    const saved=preservedQuantities(),counts=new Map(),scroll=$('recipes').scrollTop;
    for(const c of visibleCategories(result.data))for(const r of c.recipes){const k=entryKey(c.name,r);counts.set(k,(counts.get(k)||0)+1);}
    for(const [k,n] of counts)if(n!==1)saved.delete(k);
-   data=result.data;viewer(saved);renderQuoteCatalog();updateQuote();$('recipes').scrollTop=scroll;
+   data=result.data;
+   if(!BLACK_ONLY||extraUnlocked){viewer(saved);$('recipes').scrollTop=scroll;}
+   if(!BLACK_ONLY){renderQuoteCatalog();updateQuote();}
   }
   sourceMessage(result);
- }catch{e.className='muted fallback';e.textContent='更新できませんでした。現在のレシピを保持しています。';}
- finally{button.disabled=false;}
+ }catch{if(!silent){e.className='muted fallback';e.textContent='更新できませんでした。現在のレシピを保持しています。';}}
+ finally{
+  button.disabled=false;
+  if(queuedRecipeRefresh){queuedRecipeRefresh=false;void refreshViewer({silent:true,urgent:true});}
+ }
+}
+function watchPublishedRecipes(){
+ const check=()=>{if(document.visibilityState==='visible'&&Date.now()-lastRecipeRefresh>=15000)void refreshViewer({silent:true});};
+ lastRecipeRefresh=Date.now();
+ window.addEventListener('storage',e=>{if(e.key===RECIPE_SAVED_KEY&&e.newValue)void refreshViewer({silent:true,urgent:true});});
+ document.addEventListener('visibilitychange',check);
+ window.addEventListener('pageshow',e=>{if(e.persisted)check();});
+ setInterval(check,75000);
+}
+function announceRecipeSave(target){
+ if(target!==siteTarget())return;
+ try{localStorage.setItem(RECIPE_SAVED_KEY,String(Date.now()));}catch{}
 }
 // 閲覧画面：各パーツの個数から素材を合算する。BigIntで整数精度を保持。
 function compute(entries,weights={}){
@@ -500,6 +522,7 @@ function modeButtons(){
  $('hiddenMode').setAttribute('aria-pressed',String(activeMode==='hidden'));
  $('craft-heading').textContent=activeMode==='hidden'?'黒市民専用クラフト一覧':'クラフト一覧';
  $('viewer').classList.toggle('hidden-mode',activeMode==='hidden');
+ if(BLACK_ONLY){$('blackEntry').hidden=extraUnlocked;$('viewer').hidden=!extraUnlocked;$('extraEntry').hidden=extraUnlocked;}
  syncHiddenWorkspace();
 }
 function restoreModeQuantities(mode){
@@ -509,14 +532,16 @@ function restoreModeQuantities(mode){
  return saved;
 }
 function switchMode(mode){
- if(mode==='hidden'&&!extraUnlocked)return;
+ if((BLACK_ONLY&&mode!=='hidden')||(mode==='hidden'&&!extraUnlocked))return;
  if(mode===activeMode){modeButtons();return;}
  modeQuantities[activeMode]=preservedQuantities();
  activeMode=mode;setCompactViewerPane('parts');modeButtons();viewer(restoreModeQuantities(mode));$('recipes').scrollTop=0;
 }
 function lockExtra(){
  stockReverse.stock.clear();stockReverse.selected='';stockReverse.goal='';hiddenWorkspaceView='craft';
- switchMode('normal');extraUnlocked=false;modeQuantities.hidden.clear();categoryFilters.hidden=null;viewerFilters.hidden={query:'',selected:false};
+ if(!BLACK_ONLY)switchMode('normal');
+ extraUnlocked=false;modeQuantities.hidden.clear();categoryFilters.hidden=null;viewerFilters.hidden={query:'',selected:false};
+ if(BLACK_ONLY){$('recipes').replaceChildren();$('hiddenToolGrid').replaceChildren();inputs=[];}
  try{localStorage.removeItem(PREFIX+'extraUnlocked');}catch{}
  $('extraCode').value='';$('extraEntry').hidden=true;$('showExtra').setAttribute('aria-expanded','false');$('extraMessage').textContent='';modeButtons();
 }
@@ -528,7 +553,9 @@ function initExtra(){
   if(!extraCodeMatches($('extraCode').value)){$('extraMessage').textContent='合言葉が違います。';return;}
   extraUnlocked=true;try{localStorage.setItem(PREFIX+'extraUnlocked',unlockMarker(configuredExtraCode(data)));}catch{}
   $('extraCode').value='';$('extraMessage').textContent='';$('extraEntry').hidden=true;
-  $('showExtra').setAttribute('aria-expanded','false');switchMode('hidden');
+  $('showExtra').setAttribute('aria-expanded','false');
+  if(BLACK_ONLY){modeButtons();viewer();$('hiddenCraftView').focus({preventScroll:true});}
+  else switchMode('hidden');
  };
  $('unlockExtra').onclick=unlock;
  $('extraCode').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();unlock();}});
@@ -913,6 +940,7 @@ async function executePublish(){
   const r=await remote(c),wanted=snapshot(clean),actual=snapshot(r.data);
   if(actual===wanted){
    adopt(r.data,c.target);
+   announceRecipeSave(c.target);
    status('保存済みです。変更内容はすでにGitHubに登録されています。','success');
    void checkPublished();return;
   }
@@ -922,6 +950,7 @@ async function executePublish(){
   status('保存中… GitHubにレシピを送信しています。');
   const saved=await request(c,'PUT',{message:'クラフトレシピを更新',content:encode(json),sha:r.sha,branch:BRANCH});
   adopt(clean,c.target);
+  announceRecipeSave(c.target);
   const stamp=new Date().toLocaleString('ja-JP',{hour12:false}),commit=String(saved?.commit?.sha||'').slice(0,7);
   status('保存しました！ GitHubへの登録完了。\n'+stamp+(commit?' / '+commit:'')+'\n続けてレシピを追加・保存できます。','success');
   $('draftState').textContent='保存完了';
@@ -1548,5 +1577,30 @@ function admin(){
  initOCR();editor();
  if($('token').value.trim())latest(true);
 }
-async function init(){const isAdmin=location.hash==='#admin';if(isAdmin){const template=$('adminTemplate');template.replaceWith(template.content.cloneNode(true));}try{const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);}catch(e){notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}if(isAdmin){$('admin').hidden=false;admin();}else{$('publicTabs').hidden=false;initQuote();if(data){$('viewer').hidden=false;initViewerControls();initExtra();$('refreshRecipes').onclick=refreshViewer;$('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};viewer();}showPublicTab('craft');}}
+async function init(){
+ const isAdmin=!BLACK_ONLY&&location.hash==='#admin';
+ if(isAdmin){const template=$('adminTemplate');template.replaceWith(template.content.cloneNode(true));}
+ if(BLACK_ONLY){
+  document.body.classList.add('black-only');
+  document.title='黒市民専用計算機';
+  $('blackEntry').append($('extraLocked'));
+  $('showExtra').hidden=true;
+ }
+ try{
+  const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);
+ }catch{notice('load','レシピの読み込みに失敗しました。Pagesの公開状況・recipes.jsonをご確認ください。','error');}
+ if(isAdmin){$('admin').hidden=false;admin();return;}
+ $('publicTabs').hidden=false;
+ if(!BLACK_ONLY)initQuote();
+ if(data){
+  if(!BLACK_ONLY)$('viewer').hidden=false;
+  initViewerControls();initExtra();
+  $('refreshRecipes').onclick=()=>refreshViewer();
+  $('copy').onclick=copy;$('reset').onclick=()=>{for(const i of inputs)i.update(0);};
+  if(!BLACK_ONLY||extraUnlocked)viewer();
+  watchPublishedRecipes();
+ }
+ if(!BLACK_ONLY)showPublicTab('craft');
+ else $('publicRecipeRefresh').hidden=!data;
+}
 window.addEventListener('hashchange',()=>location.reload());init();

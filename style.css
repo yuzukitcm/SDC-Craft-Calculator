@@ -770,25 +770,25 @@ body:has(#viewer:not([hidden])) footer .footer-emblem{width:24px;height:24px}
 #stockReverse [aria-invalid=true]{outline:2px solid #ff9393;}
 
 /* The grayscale workspace is exclusive to the unlocked craft view. */
-body:has(#viewer.hidden-mode:not([hidden])){
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))){
  --bg:#171819;--panel:#2b2d30;--edge:#55595e;--text:#f2f3f4;--muted:#c0c4c8;--ice:#ecedef;--blue:#afb4ba;--selected:#3a3d42;
  background:radial-gradient(ellipse at 80% 0,#343638 0,#232527 40%,#171819 82%);
 }
-body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero{background:#242628;border-color:#696d72;}
-body:has(#viewer.hidden-mode:not([hidden])) .hero-art{background-image:linear-gradient(90deg,#242628 0%,transparent 24%),url("sdc-mascots.webp");}
-body:has(#viewer.hidden-mode:not([hidden])) .hero-description,
-body:has(#viewer.hidden-mode:not([hidden])) footer{color:#c5c8cb;}
-body:has(#viewer.hidden-mode:not([hidden])) footer{background:#202224;border-color:#4a4d52;}
-body:has(#viewer.hidden-mode:not([hidden])) #publicTabs :is(button,.calculator-switch),
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .sdc-hero{background:#242628;border-color:#696d72;}
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .hero-art{background-image:linear-gradient(90deg,#242628 0%,transparent 24%),url("sdc-mascots.webp");}
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .hero-description,
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) footer{color:#c5c8cb;}
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) footer{background:#202224;border-color:#4a4d52;}
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs :is(button,.calculator-switch),
 #viewer.hidden-mode :is(.compact-viewer-nav,button,input,.tag,.stat,.material,.category-tab-count,.mobile-summary-bar){
  background:#2b2e31;color:#f2f3f4;border-color:#5c6065;
 }
-body:has(#viewer.hidden-mode:not([hidden])) #publicTabs button[aria-pressed=true],
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs button[aria-pressed=true],
 #viewer.hidden-mode :is(.hidden-workspace-actions,.category-nav,.compact-viewer-nav,.extra-tabs) button[aria-pressed=true],
 #viewer.hidden-mode :is(button.primary,#selectedOnly[aria-pressed=true]){
  background:#d4d6d8;color:#202224;border-color:#e0e2e4;
 }
-body:has(#viewer.hidden-mode:not([hidden])) #publicTabs .calculator-switch{box-shadow:none;}
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs .calculator-switch{box-shadow:none;}
 #viewer.hidden-mode #recipes .category{--category-accent:#bdc1c5;background:#202224;border-color:#53575c;}
 #viewer.hidden-mode #recipes .category h3.category-heading{background:#36393d;border-left-color:#b8bdc3;color:#f0f1f2;}
 #viewer.hidden-mode :is(.category-part-count,.quantity-label,.tag-name,.tag-amount,.category-tab,.material strong){color:#e1e3e5;}
@@ -843,36 +843,36 @@ body:has(#viewer.hidden-mode:not([hidden])) #publicTabs .calculator-switch{box-s
 }
 
 /* Silver edge lighting for controls and dividers in this workspace only. */
-body:has(#viewer.hidden-mode:not([hidden])){
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))){
  --sdc-lit-edge:#818991;
  --sdc-lit-line:rgba(215,228,239,.23);
  --sdc-lit-fill:rgba(215,230,245,.13);
 }
 #viewer.hidden-mode button,
-body:has(#viewer.hidden-mode:not([hidden])) #publicTabs button{
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs button{
  border-color:var(--sdc-lit-edge);
  box-shadow:inset 0 1px 0 var(--sdc-lit-line),0 0 6px var(--sdc-lit-fill);
 }
 #viewer.hidden-mode button:disabled,
-body:has(#viewer.hidden-mode:not([hidden])) #publicTabs button:disabled{
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs button:disabled{
  box-shadow:inset 0 1px 0 var(--sdc-lit-line);
 }
 #viewer.hidden-mode button[aria-pressed=true],
-body:has(#viewer.hidden-mode:not([hidden])) #publicTabs button[aria-pressed=true]{
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs button[aria-pressed=true]{
  border-color:#e5eaee;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 0 9px rgba(217,231,244,.28);
 }
 #viewer.hidden-mode button:is(:hover,:focus-visible):not(:disabled),
-body:has(#viewer.hidden-mode:not([hidden])) #publicTabs button:is(:hover,:focus-visible):not(:disabled){
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs button:is(:hover,:focus-visible):not(:disabled){
  border-color:#ecf1f5;
  box-shadow:inset 0 1px 0 rgba(245,249,252,.42),0 0 11px rgba(225,240,254,.30);
 }
 @media(prefers-reduced-motion:no-preference){
- #viewer.hidden-mode button,body:has(#viewer.hidden-mode:not([hidden])) #publicTabs button{
+ #viewer.hidden-mode button,body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) #publicTabs button{
   transition:border-color .18s ease,box-shadow .18s ease;
  }
 }
-body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer),
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) :is(.sdc-hero,footer),
 #viewer.hidden-mode :is(.extra-access,.mobile-summary-bar){
  box-shadow:inset 0 1px 0 var(--sdc-lit-line),0 0 8px var(--sdc-lit-fill);
 }
@@ -898,11 +898,11 @@ body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer),
 }
 
 /* A moving highlight travels along each control and divider, never over text. */
-body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer,#publicTabs button),
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) :is(.sdc-hero,footer,#publicTabs button),
 #viewer.hidden-mode :is(button,.extra-access,.category,.category-heading,#summaryTitle,#stockReverse,.hidden-tools-heading,.compact-viewer-nav,.material,.mini-stats .stat,.weight-total){
  position:relative;
 }
-body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer,#publicTabs button)::after,
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) :is(.sdc-hero,footer,#publicTabs button)::after,
 #viewer.hidden-mode :is(button,.hidden-workspace-nav,.extra-access,.category,.category-heading,#summaryTitle,#stockReverse,.hidden-tools-heading,.compact-viewer-nav,.material,.mini-stats .stat,.weight-total,.mobile-summary-bar)::after{
  content:"";
  position:absolute;
@@ -917,11 +917,11 @@ body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer,#publicTabs but
  background-repeat:no-repeat;
  opacity:.74;
 }
-body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero::after,
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .sdc-hero::after,
 #viewer.hidden-mode :is(.hidden-tools-heading,#summaryTitle)::after{inset:auto 2px 0;}
 #viewer.hidden-mode button:disabled::after{opacity:.42;}
 @media(prefers-reduced-motion:no-preference){
- body:has(#viewer.hidden-mode:not([hidden])) :is(.sdc-hero,footer,#publicTabs button)::after,
+ body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) :is(.sdc-hero,footer,#publicTabs button)::after,
  #viewer.hidden-mode :is(button,.hidden-workspace-nav,.extra-access,.category,.category-heading,#summaryTitle,#stockReverse,.hidden-tools-heading,.compact-viewer-nav,.material,.mini-stats .stat,.weight-total,.mobile-summary-bar)::after{
   animation:sdc-edge-travel 4.8s linear infinite;
   animation-delay:-1.4s;
@@ -936,19 +936,19 @@ body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero::after,
 
 /* The dedicated calculator uses its own character in place of the SDC identity. */
 .hidden-hero-identity,.footer-hidden-label{display:none;}
-body:has(#viewer.hidden-mode:not([hidden])) .hero-inner{
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .hero-inner{
  grid-template-columns:minmax(0,1fr);
 }
-body:has(#viewer.hidden-mode:not([hidden])) .sdc-hero :is(.hero-copy,.hero-art),
-body:has(#viewer.hidden-mode:not([hidden])) .footer-company{display:none;}
-body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity{
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .sdc-hero :is(.hero-copy,.hero-art),
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .footer-company{display:none;}
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .hidden-hero-identity{
  display:flex;
  min-width:0;
  align-items:center;
  gap:clamp(10px,2vw,25px);
  padding:4px 0;
 }
-body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity img{
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .hidden-hero-identity img{
  display:block;
  flex:none;
  object-fit:contain;
@@ -956,12 +956,12 @@ body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity img{
  height:clamp(62px,8.9vh,104px);
  max-width:30vw;
 }
-body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity h1{
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) .hidden-hero-identity h1{
  margin:0;
  font-size:clamp(18px,2.5vw,30px);
  line-height:1.23;
 }
-body:has(#viewer.hidden-mode:not([hidden])) footer .footer-hidden-label{display:inline;}
+body:is(.black-only,:has(#viewer.hidden-mode:not([hidden]))) footer .footer-hidden-label{display:inline;}
 
 /* Dedicated polishing: keep graphite and silver, give numbers and actions priority. */
 #viewer.hidden-mode .hidden-workspace-nav{padding-inline:clamp(10px,2vw,20px);}
@@ -1003,3 +1003,9 @@ body:has(#viewer.hidden-mode:not([hidden])) footer .footer-hidden-label{display:
 #viewer.hidden-mode .stock-pro-intermediates strong{color:#e4eaf0;}
 #viewer.hidden-mode .stock-pro-warning:not(:empty){color:#ffd991;}
 #viewer.hidden-mode .stock-pro-warning:empty{display:none;}
+
+/* 専用URLには通常・見積・コインへの切替を出さない。 */
+body.black-only #publicTabs .calculator-switch,body.black-only #viewer .extra-access{display:none;}
+body.black-only #publicTabs{margin-bottom:10px;}
+body.black-only .black-entry{max-width:620px;margin:12px auto 22px;}
+body.black-only .black-entry .extra-entry{margin-top:14px;}
