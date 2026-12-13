@@ -435,6 +435,19 @@ function stockRecipeIndex(categories){
   const labor=recipeLabor(recipe);
   rows.set(recipe.name,{materials,signature,labor:existing&&existing.labor!==labor?null:labor});
  }
+ // A recipe labelled ×1 can supply a same-name ingredient, one unit per craft.
+ // Never infer the output or mix recipes labelled ×2 or above.
+ const single=new Map(),singleConflicts=new Set();
+ for(const [name,row] of rows){
+  const base=name.match(/^(.+?)\s*[xXｘＸ×]\s*[1１]$/u)?.[1].trim();
+  if(!base||rows.has(base)||ambiguous.has(base))continue;
+  if(ambiguous.has(name)){singleConflicts.add(base);continue;}
+  const old=single.get(base);
+  if(old&&old.signature!==row.signature){singleConflicts.add(base);continue;}
+  single.set(base,old&&old.labor!==row.labor?{...row,labor:null}:row);
+ }
+ for(const [base,row] of single)if(!singleConflicts.has(base))rows.set(base,row);
+ for(const base of singleConflicts)ambiguous.add(base);
  for(const name of ambiguous)rows.delete(name);
  return {rows,ambiguous};
 }
