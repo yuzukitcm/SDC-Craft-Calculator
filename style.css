@@ -1096,3 +1096,74 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode :is(.craft-intermediates,.stock-pro-intermediates) li:has(.craft-alt-note){flex-wrap:wrap;}
 #viewer.hidden-mode .craft-alt-note{flex:0 0 100%;display:grid;gap:2px;padding:6px 8px;margin:0 0 5px;border-left:3px solid #82cbbd;border-radius:5px;background:#29373a;color:#e7f1ef;font-size:.8rem;overflow-wrap:anywhere;}
 #viewer.hidden-mode .craft-alt-note b{color:#a4e0d3;font-size:.73rem;}
+
+/* Dedicated calculator: make the working area adapt to window dimensions, not zoom. */
+#viewer.hidden-mode :is(.viewer-tools,.viewer-search,.hidden-tool-grid,.stock-part-row){min-width:0;}
+#viewer.hidden-mode .stock-part-items>button{min-width:0;}
+#viewer.hidden-mode .stock-part-results{max-height:clamp(130px,43dvh,360px);}
+#viewer.hidden-mode .stock-pro-actions button{min-height:44px;}
+@media (min-width:901px) and (min-height:541px){
+ #viewer.hidden-mode .layout{grid-template-columns:minmax(0,1fr) minmax(300px,34%);gap:12px;}
+}
+@media (max-width:1100px),(max-height:730px){
+ body:has(#viewer.hidden-mode:not([hidden])) .hero-inner{height:auto;min-height:0;}
+ body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity{min-height:50px;padding:3px 0;gap:9px;}
+ body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity img{height:clamp(40px,8dvh,57px);}
+ body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity h1{font-size:clamp(17px,2.2vw,24px);}
+ #viewer.hidden-mode .hidden-workspace-label{display:none;}
+ #viewer.hidden-mode .hidden-workspace-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,360px);}
+ #viewer.hidden-mode .hidden-workspace-actions button{min-height:38px;padding:4px 7px;}
+ #viewer.hidden-mode .hidden-workspace-nav{margin-bottom:6px;padding:5px;}
+ #viewer.hidden-mode .labor-availability:not([hidden]){margin-bottom:6px;padding:5px 8px;}
+ #viewer.hidden-mode #laborAvailable{min-height:38px;padding:5px 8px;}
+}
+@media (max-width:900px),(max-height:540px){
+ body:has(#viewer.hidden-mode:not([hidden])){display:block;height:auto;min-height:100dvh;overflow:visible;padding-bottom:0;}
+ body:has(#viewer.hidden-mode:not([hidden])) main{display:block;height:auto;width:100%;max-width:1050px;overflow:visible;padding:6px clamp(8px,2vw,16px) 12px;}
+ body:has(#viewer.hidden-mode:not([hidden])) #publicTabs{margin-bottom:5px;}
+ body:has(#viewer.hidden-mode:not([hidden])) footer{padding:6px 10px;}
+ #viewer.hidden-mode{display:block;min-height:0;min-width:0;}
+ #viewer.hidden-mode .hidden-workspace-actions{width:100%;}
+ #viewer.hidden-mode .compact-viewer-nav{display:grid;position:sticky;top:0;z-index:15;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px;margin:0 0 7px;}
+ #viewer.hidden-mode .compact-viewer-nav button{min-height:40px;font-size:15px;padding:5px 6px;overflow-wrap:anywhere;}
+ #viewer.hidden-mode .compact-viewer-nav button[aria-pressed=true]{box-shadow:inset 0 -3px #929da7;}
+ #viewer.hidden-mode #compactMaterialCount{display:inline-block;color:inherit;margin-inline-start:3px;}
+ #viewer.hidden-mode .craft-heading{padding-bottom:4px;}
+ #viewer.hidden-mode.compact-summary-active>.craft-heading{display:none;}
+ #viewer.hidden-mode .craft-instructions{display:none;}
+ #viewer.hidden-mode .layout{display:block;min-height:0;}
+ #viewer.hidden-mode .craft-list{height:auto;overflow:visible;}
+ #viewer.hidden-mode #recipes{min-height:0;max-height:none;overflow:visible;scrollbar-gutter:auto;padding:0 0 8px;}
+ #viewer.hidden-mode.compact-summary-active .craft-list{display:none;}
+ #viewer.hidden-mode #materialSummary{display:none;position:static;max-height:none;overflow:visible;scroll-margin-top:54px;padding:12px;}
+ #viewer.hidden-mode.compact-summary-active #materialSummary{display:flex;}
+ #viewer.hidden-mode #totals{min-height:0;max-height:none;overflow:visible;}
+ #viewer.hidden-mode #materialSummary .material-name{font-size:16px;}
+ #viewer.hidden-mode #materialSummary .material strong{font-size:21px;}
+ #viewer.hidden-mode .mobile-summary-back{display:block;min-height:42px;}
+ #viewer.hidden-mode .mobile-summary-bar:not([hidden]){display:flex;position:fixed;z-index:12;inset:auto 0 0;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px calc(5px + env(safe-area-inset-bottom));border-top:1px solid #757a80;box-shadow:0 -3px 12px #0005;}
+ #viewer.hidden-mode .mobile-summary-bar button{flex:none;min-height:42px;padding:5px 9px;font-size:14px;}
+ #viewer.hidden-mode.compact-summary-active .mobile-summary-bar{display:none!important;}
+ body:has(#viewer.hidden-mode:not([hidden],.compact-summary-active) #mobileSummaryBar:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom));}
+ #viewer.hidden-mode #hiddenToolsPanel{overflow:visible;padding-inline:0;}
+ #viewer.hidden-mode .hidden-tools-heading{margin-bottom:6px;}
+ #viewer.hidden-mode .hidden-tools-heading p{display:none;}
+ #viewer.hidden-mode #stockReverse{padding:clamp(9px,2vw,16px);}
+ #viewer.hidden-mode #stockReverse .stock-part-rows{gap:6px;}
+ #viewer.hidden-mode #stockReverse .stock-part-row{padding:7px;}
+ #viewer.hidden-mode #stockReverse :is(.stock-part-search,.stock-reverse-field input,.stock-pro-goal-row input),#viewer.hidden-mode #partSearch{font-size:16px;}
+}
+@media (max-width:460px){
+ #viewer.hidden-mode #recipes .cards{grid-template-columns:minmax(0,1fr);}
+ #viewer.hidden-mode #stockReverse .stock-part-items{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));}
+ #viewer.hidden-mode #stockReverse .stock-pro-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));}
+ #viewer.hidden-mode #stockReverse .stock-reverse-fields{gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(134px,100%),1fr));}
+ #viewer.hidden-mode .craft-labor:not([hidden]){grid-template-columns:minmax(0,1fr) auto;}
+ #viewer.hidden-mode .craft-labor strong{max-width:13ch;text-align:right;}
+}
+@media (max-height:420px){
+ body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity{min-height:40px;}
+ body:has(#viewer.hidden-mode:not([hidden])) .hidden-hero-identity img{height:34px;}
+ #viewer.hidden-mode .labor-availability small{display:none;}
+ #viewer.hidden-mode .stock-part-results{max-height:max(125px,38dvh);}
+}

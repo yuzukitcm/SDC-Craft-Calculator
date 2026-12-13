@@ -229,12 +229,14 @@ function updateViewerFilters(scroll=false){
 }
 // 小さなウィンドウでは同じDOMをタブで切り替える。個数・検索・カテゴリ・集計は保持。
 const compactViewerQuery='(max-width:800px), (max-height:440px)';
+const blackCompactViewerQuery='(max-width:900px), (max-height:540px)';
+function isCompactViewer(){return window.matchMedia(activeMode==='hidden'?blackCompactViewerQuery:compactViewerQuery).matches;}
 function setCompactViewerPane(pane,focus=false){
  const summary=pane==='summary';
  $('viewer').classList.toggle('compact-summary-active',summary);
  $('compactParts').setAttribute('aria-pressed',String(!summary));
  $('compactSummary').setAttribute('aria-pressed',String(summary));scheduleMaterialFit();
- if(focus&&window.matchMedia(compactViewerQuery).matches){
+ if(focus&&isCompactViewer()){
   $('compactViewerNav').scrollIntoView({block:'start'});
   if(summary)$('materialSummary').focus({preventScroll:true});
   else $('compactParts').focus({preventScroll:true});
@@ -251,8 +253,8 @@ function initViewerControls(){
   if(f.selected){f.query='';search.value='';applyCategoryFilter(null,false);}
   updateViewerFilters(true);
  };
- $('jumpToSummary').onclick=()=>{if(window.matchMedia(compactViewerQuery).matches)setCompactViewerPane('summary',true);else{$('materialSummary').scrollIntoView({block:'start'});$('materialSummary').focus({preventScroll:true});}};
- $('backToParts').onclick=()=>{if(window.matchMedia(compactViewerQuery).matches)setCompactViewerPane('parts',true);else{$('craft-heading').scrollIntoView({block:'start'});search.focus({preventScroll:true});}};
+ $('jumpToSummary').onclick=()=>{if(isCompactViewer())setCompactViewerPane('summary',true);else{$('materialSummary').scrollIntoView({block:'start'});$('materialSummary').focus({preventScroll:true});}};
+ $('backToParts').onclick=()=>{if(isCompactViewer())setCompactViewerPane('parts',true);else{$('craft-heading').scrollIntoView({block:'start'});search.focus({preventScroll:true});}};
 }
 // 必要素材の欄だけを実寸で調整。全件を表示し、最小可読サイズでも入らなければ枠を伸ばす。
 const materialFitModes=['normal','compact','dense','tight'];
@@ -265,7 +267,12 @@ function chooseMaterialFit(available,measure){
 function fitMaterialSummary(){
  const viewer=$('viewer'),panel=$('materialSummary');
  if(!viewer||viewer.hidden||!panel||!panel.getClientRects().length)return;
- const compact=window.matchMedia(compactViewerQuery).matches;
+ const compact=isCompactViewer();
+ // Single-column black mode uses natural scrolling rather than shrinking the text to fit.
+ if(compact&&activeMode==='hidden'){
+  panel.dataset.materialFit='normal';viewer.classList.remove('material-summary-overflow');
+  viewer.style.removeProperty('--material-summary-needed');return;
+ }
  const top=Math.max(8,panel.getBoundingClientRect().top);
  const footer=document.querySelector('footer'),extra=viewer.querySelector('.extra-access');
  const reserve=compact?14:(window.innerHeight>=681?(footer?.getBoundingClientRect().height||0)+(extra?.getBoundingClientRect().height||0)+20:16);
