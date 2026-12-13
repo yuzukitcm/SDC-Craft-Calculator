@@ -486,14 +486,14 @@ function renderStockReverse(root,categories){
  const stepsTitle=el('p','stock-pro-steps-title','作る中間素材'),steps=el('ul','stock-pro-shortages stock-pro-intermediates'),warning=el('p','muted stock-pro-warning');
  card.id='stockReverse';result.setAttribute('role','status');status.setAttribute('role','status');
  Object.assign(fallback,{readOnly:true,rows:4,hidden:true});fallback.setAttribute('aria-label','コピー用のクラフト内訳');
- const entries=new Map(),groups=[],occurrences=new Map();
- for(const c of categories){
-  const group={name:c.name,options:[]};
+ const entries=new Map(),groups=[],occurrences=new Map(),groupByKey=new Map();
+ for(const [ci,c] of categories.entries()){
+  const group={name:c.name,options:[],tone:'category-color-'+(ci%6)};
   for(const recipe of c.recipes){
    const identity=JSON.stringify([c.name,recipe.name]),occurrence=occurrences.get(identity)||0;
    occurrences.set(identity,occurrence+1);
    const key=JSON.stringify([identity,occurrence]);
-   entries.set(key,recipe);group.options.push([key,recipe.name]);
+   entries.set(key,recipe);groupByKey.set(key,group);group.options.push([key,recipe.name]);
   }
   if(group.options.length)groups.push(group);
  }
@@ -503,8 +503,9 @@ function renderStockReverse(root,categories){
  let fields=new Map(),rows=[],latest=null,copyLines=[];
  const addPart=btn('＋ パーツを追加','subtle-button',()=>{
   const existing=rows.find(row=>!row.pick.key);
-  if(existing){existing.select.focus();return;}
-  stockReverse.parts.push(empty());renderPicks();rows.at(-1).select.focus();
+  if(existing){existing.summary.focus();existing.menu.open=true;return;}
+  stockReverse.parts.push(empty());renderPicks();
+  const row=rows.at(-1);row.summary.focus();row.menu.open=true;
  });
  const copyButton=btn('クラフト内訳をコピー','',async()=>{
   if(!copyLines.length)return;
@@ -591,19 +592,50 @@ function renderStockReverse(root,categories){
  function syncOptions(){
   const used=new Set(stockReverse.parts.map(p=>p.key).filter(Boolean));
   addPart.disabled=!entries.size||used.size>=entries.size;
-  for(const {pick,select} of rows)for(const option of select.options)option.disabled=Boolean(option.value&&option.value!==pick.key&&used.has(option.value));
+  for(const {pick,choice,badge,options,clear} of rows){
+   const group=groupByKey.get(pick.key);
+   choice.textContent=entries.get(pick.key)?.name??'パーツを選択';
+   badge.hidden=!group;badge.textContent=group?.name??'';
+   badge.className='stock-part-badge '+(group?.tone??'');
+   clear.hidden=!pick.key;
+   for(const [key,option] of options){
+    option.disabled=key!==pick.key&&used.has(key);
+    option.setAttribute('aria-pressed',String(key===pick.key));
+   }
+  }
  }
  function renderPicks(){
   partRows.replaceChildren();rows=[];
   for(const [i,pick] of stockReverse.parts.entries()){
-   const row=el('div','stock-part-row'),field=el('label','stock-reverse-select','パーツ '+(i+1)),select=el('select');
-   const placeholder=el('option','','パーツを選択');placeholder.value='';select.append(placeholder);
-   for(const {name,options} of groups){
-    const group=el('optgroup');group.label=name;
-    for(const [key,name] of options){const item=el('option','',name);item.value=key;group.append(item);}
-    select.append(group);
+   const row=el('div','stock-part-row'),field=el('div','stock-reverse-select'),name=el('span','','パーツ '+(i+1));
+   const menu=el('details','stock-part-menu'),summary=el('summary','stock-part-summary'),choice=el('span','stock-part-choice'),badge=el('span','stock-part-badge');
+   name.id='stockPartLabel-'+i;choice.id='stockPartChoice-'+i;
+   summary.setAttribute('aria-labelledby',name.id+' '+choice.id);summary.append(choice,badge);
+   const options=new Map(),panel=el('div','stock-part-options');
+   if(!entries.size)panel.append(el('p','muted','選べるパーツはありません。'));
+   function choose(key){pick.key=key;menu.open=false;summary.focus();syncOptions();renderFields();}
+   const clear=btn('選択を解除','subtle-button stock-part-clear',()=>choose(''));panel.append(clear);
+   for(const {name,options:choices,tone} of groups){
+    const group=el('div','stock-part-group '+tone),heading=el('div','stock-part-heading',name);
+    heading.id='stockPartGroup-'+i+'-'+tone+'-'+options.size;
+    group.setAttribute('role','group');group.setAttribute('aria-labelledby',heading.id);group.append(heading);
+    const items=el('div','stock-part-items');
+    for(const [key,name] of choices){
+     const option=btn(name,'stock-part-option',()=>choose(key));
+     options.set(key,option);items.append(option);
+    }
+    group.append(items);panel.append(group);
    }
-   select.disabled=!entries.size;select.value=pick.key;field.append(select);
+   menu.append(summary,panel);field.append(name,menu);
+   menu.addEventListener('toggle',()=>{
+    if(menu.open)for(const other of rows)if(other.menu!==menu)other.menu.open=false;
+   });
+   menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&menu.open){event.preventDefault();menu.open=false;summary.focus();}
+   });
+   menu.addEventListener('focusout',event=>{
+    if(event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
+   });
    const goalField=el('div','stock-reverse-select'),goalLabel=el('label'),goalRow=el('div','stock-pro-goal-row'),goal=el('input');
    goal.id='stockReverseGoal'+(i?'-'+i:'');goalLabel.htmlFor=goal.id;
    Object.assign(goal,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:12,value:pick.goal});
@@ -611,13 +643,12 @@ function renderStockReverse(root,categories){
    const resetGoal=btn('個数をリセット','subtle-button',()=>{goal.value='';goal.oninput();goal.focus({preventScroll:true});});
    const remove=btn('削除','subtle-button stock-remove-part',()=>{
     stockReverse.parts.splice(i,1);if(!stockReverse.parts.length)stockReverse.parts.push(empty());
-    renderPicks();rows[Math.min(i,rows.length-1)].select.focus({preventScroll:true});
+    renderPicks();rows[Math.min(i,rows.length-1)].summary.focus({preventScroll:true});
    });
    remove.setAttribute('aria-label','パーツ '+(i+1)+'を削除');remove.hidden=stockReverse.parts.length===1;
-   select.onchange=()=>{pick.key=select.value;syncOptions();renderFields();};
    goalRow.append(goal,resetGoal);goalField.append(goalLabel,goalRow);
    row.append(field,goalField,remove);partRows.append(row);
-   rows.push({pick,select,goal,goalLabel,resetGoal});
+   rows.push({pick,menu,summary,choice,badge,options,clear,goal,goalLabel,resetGoal});
   }
   syncOptions();renderFields();
  }
