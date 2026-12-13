@@ -788,6 +788,67 @@
               "amount": 5
             }
           ]
+        },
+        {
+          "name": "ハッキングデバイス",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "ガラス",
+              "amount": 20
+            },
+            {
+              "name": "銅",
+              "amount": 20
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "name": "GPS解除デバイス",
+          "description": "",
+          "labor": 10,
+          "materials": [
+            {
+              "name": "ガラス",
+              "amount": 20
+            },
+            {
+              "name": "銅",
+              "amount": 20
+            },
+            {
+              "name": "金属スクラップ",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "name": "防弾チョッキ",
+          "description": "",
+          "labor": 15,
+          "materials": [
+            {
+              "name": "炭素",
+              "amount": 5
+            },
+            {
+              "name": "鉄",
+              "amount": 30
+            },
+            {
+              "name": "スチール",
+              "amount": 15
+            },
+            {
+              "name": "アルミニウム",
+              "amount": 15
+            }
+          ]
         }
       ]
     }
