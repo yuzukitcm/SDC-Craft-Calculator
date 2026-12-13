@@ -568,6 +568,7 @@
         {
           "name": "個人武器",
           "description": "労働力200",
+          "labor": 200,
           "materials": [
             {
               "name": "ストック",
@@ -595,6 +596,7 @@
         {
           "name": "スプリング",
           "description": "",
+          "labor": 10,
           "materials": [
             {
               "name": "金属スクラップ",
@@ -609,6 +611,7 @@
         {
           "name": "ストック",
           "description": "",
+          "labor": 10,
           "materials": [
             {
               "name": "プラスチック",
@@ -623,6 +626,7 @@
         {
           "name": "鉄パイプ",
           "description": "",
+          "labor": 10,
           "materials": [
             {
               "name": "鉄",
@@ -637,6 +641,7 @@
         {
           "name": "鋳造スチール",
           "description": "",
+          "labor": 10,
           "materials": [
             {
               "name": "スチール",
@@ -647,6 +652,7 @@
         {
           "name": "アルミ合金",
           "description": "労働力10",
+          "labor": 10,
           "materials": [
             {
               "name": "アルミニウム",
@@ -661,6 +667,7 @@
         {
           "name": "精製鉄",
           "description": "",
+          "labor": 10,
           "materials": [
             {
               "name": "鉄",
@@ -671,6 +678,7 @@
         {
           "name": "カーボンファイバー",
           "description": "",
+          "labor": 10,
           "materials": [
             {
               "name": "プラスチック",
