@@ -1035,3 +1035,8 @@ body.black-only #publicTabs{margin-bottom:10px;}
 .material-direct-fields label{flex:1 1 130px;min-width:0;}
 .material-direct-fields button{white-space:nowrap;}
 .material-direct-status{margin:3px 0 0;font-size:.8rem;overflow-wrap:anywhere;}
+
+.material-match{margin:6px 0 0;}
+.material-match-hint{margin:2px 0 4px;font-size:.8rem;}
+.material-match-choices{display:flex;flex-wrap:wrap;gap:4px;}
+.material-match-choices button.material-match-option{max-width:100%;min-height:32px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:4px 8px;font-size:.84rem;}

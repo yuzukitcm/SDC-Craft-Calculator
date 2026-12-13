@@ -809,6 +809,15 @@ function fillMaterialSelect(select,value){
 function updateMaterialSelects(){
  for(const select of $('editor').querySelectorAll('select.material-select'))fillMaterialSelect(select,select.value);
 }
+function matchMaterialNames(names,query,limit=8){
+ const typed=String(query??'').trim(),key=searchKey(typed).replace(/\s+/g,'');
+ if(!key)return [];
+ return names.map(name=>{
+  const k=searchKey(name).replace(/\s+/g,'');
+  const rank=name===typed?0:k===key?1:k.startsWith(key)?2:k.includes(key)?3:4;
+  return {name,rank};
+ }).filter(x=>x.rank<4).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'ja')).slice(0,limit).map(x=>x.name);
+}
 function materialField(material){
  const wrap=el('div','material-name-editor'),label=el('label','','素材名'),select=el('select','material-select');
  select.disabled=busy;fillMaterialSelect(select,material.name);
@@ -820,24 +829,55 @@ function materialField(material){
  }
  select.onchange=()=>{if(!busy)useMaterial(select.value);};
  label.append(select);wrap.append(label);
- const direct=el('details','material-direct'),open=el('summary','','＋ 新しい素材を入力');
- const form=el('div','material-direct-fields'),nameLabel=el('label','','新しい素材名'),input=el('input');
- Object.assign(input,{type:'text',autocomplete:'off',placeholder:'素材名を入力',disabled:busy});
+ const direct=el('details','material-direct'),open=el('summary','','＋ 素材名を手入力');
+ const form=el('div','material-direct-fields'),nameLabel=el('label','','素材名を検索・入力'),input=el('input');
+ Object.assign(input,{type:'text',autocomplete:'off',placeholder:'例：ぷら、スクラップ',spellcheck:false,disabled:busy});
+ const matches=el('div','material-match'),choices=el('div','material-match-choices'),matchHint=el('p','muted material-match-hint');
+ matches.hidden=true;matchHint.setAttribute('role','status');choices.setAttribute('role','group');choices.setAttribute('aria-label','登録済みの素材候補');matches.append(matchHint,choices);
  const status=el('p','muted material-direct-status');status.setAttribute('role','status');status.hidden=true;
- function registerAndUse(){
-  if(busy)return;
-  const name=input.value.trim();if(!name)return;
-  const isNew=addMaterialToCatalog(data,name);
+ let options=[];
+ function choose(name,create=false){
+  if(busy||!name)return;
+  const isNew=create&&addMaterialToCatalog(data,name);
   useMaterial(name);
   input.value='';apply.disabled=true;direct.open=false;
+  matches.hidden=true;choices.replaceChildren();options=[];
   status.textContent=isNew?'「'+name+'」を登録して選択しました。':'登録済みの「'+name+'」を選択しました。';
   status.hidden=false;select.focus();
  }
- const apply=btn('登録して使う','',registerAndUse);apply.disabled=true;
- input.oninput=()=>{apply.disabled=busy||!input.value.trim();status.hidden=true;};
- input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();registerAndUse();}};
- direct.ontoggle=()=>{if(direct.open&&!busy)input.focus();};
- nameLabel.append(input);form.append(nameLabel,apply);direct.append(open,form);wrap.append(direct,status);return wrap;
+ const apply=btn('登録して使う','',()=>choose(input.value.trim(),true));apply.disabled=true;
+ function updateCandidates(){
+  const query=input.value.trim();
+  apply.disabled=busy||!query;status.hidden=true;
+  matches.hidden=!query;choices.replaceChildren();
+  const names=matchMaterialNames(materialNames(data),query);
+  matchHint.textContent=names.length?'登録済みの候補':'一致する素材なし。新規なら「登録して使う」。';
+  options=names.map(name=>btn(name,'material-match-option',()=>choose(name)));
+  for(const [i,option] of options.entries()){
+   option.onkeydown=e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Escape'){
+     const target=e.key==='ArrowDown'?options[i+1]:e.key==='ArrowUp'?(options[i-1]||input):input;
+     if(target){e.preventDefault();target.focus();}
+    }
+   };
+   choices.append(option);
+  }
+ }
+ input.oninput=updateCandidates;input.oncompositionend=updateCandidates;
+ input.onkeydown=e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='ArrowDown'&&options.length){e.preventDefault();options[0].focus();}
+  if(e.key==='Enter'){
+   e.preventDefault();
+   const typed=input.value.trim();if(!typed)return;
+   const exact=options.find(option=>option.textContent===typed);
+   if(exact)choose(typed);
+   else if(options.length)options[0].focus();
+   else choose(typed,true);
+  }
+ };
+ direct.ontoggle=()=>{if(direct.open&&!busy){if(input.value.trim())updateCandidates();input.focus();}};
+ nameLabel.append(input);form.append(nameLabel,apply);direct.append(open,form,matches);wrap.append(direct,status);return wrap;
 }
 function renderWeights(){
  const root=$('weightEditor');root.replaceChildren();
