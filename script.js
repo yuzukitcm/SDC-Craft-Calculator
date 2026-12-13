@@ -810,15 +810,34 @@ function updateMaterialSelects(){
  for(const select of $('editor').querySelectorAll('select.material-select'))fillMaterialSelect(select,select.value);
 }
 function materialField(material){
- const wrap=el('label','','素材名'),select=el('select','material-select');
- select.setAttribute('aria-label','素材名');select.disabled=busy;fillMaterialSelect(select,material.name);
- select.onchange=()=>{
+ const wrap=el('div','material-name-editor'),label=el('label','','素材名'),select=el('select','material-select');
+ select.disabled=busy;fillMaterialSelect(select,material.name);
+ function useMaterial(name){
   const previous=materialNames(data);
-  material.name=select.value;
-  retainMaterialNames(data,previous);
+  material.name=name;retainMaterialNames(data,previous);
+  fillMaterialSelect(select,name);
   edited();renderWeights();updateMaterialSelects();
- };
- wrap.append(select);return wrap;
+ }
+ select.onchange=()=>{if(!busy)useMaterial(select.value);};
+ label.append(select);wrap.append(label);
+ const direct=el('details','material-direct'),open=el('summary','','＋ 新しい素材を入力');
+ const form=el('div','material-direct-fields'),nameLabel=el('label','','新しい素材名'),input=el('input');
+ Object.assign(input,{type:'text',autocomplete:'off',placeholder:'素材名を入力',disabled:busy});
+ const status=el('p','muted material-direct-status');status.setAttribute('role','status');status.hidden=true;
+ function registerAndUse(){
+  if(busy)return;
+  const name=input.value.trim();if(!name)return;
+  const isNew=addMaterialToCatalog(data,name);
+  useMaterial(name);
+  input.value='';apply.disabled=true;direct.open=false;
+  status.textContent=isNew?'「'+name+'」を登録して選択しました。':'登録済みの「'+name+'」を選択しました。';
+  status.hidden=false;select.focus();
+ }
+ const apply=btn('登録して使う','',registerAndUse);apply.disabled=true;
+ input.oninput=()=>{apply.disabled=busy||!input.value.trim();status.hidden=true;};
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();registerAndUse();}};
+ direct.ontoggle=()=>{if(direct.open&&!busy)input.focus();};
+ nameLabel.append(input);form.append(nameLabel,apply);direct.append(open,form);wrap.append(direct,status);return wrap;
 }
 function renderWeights(){
  const root=$('weightEditor');root.replaceChildren();

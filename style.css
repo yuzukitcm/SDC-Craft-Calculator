@@ -1027,3 +1027,11 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode .craft-intermediates li{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere;}
 #viewer.hidden-mode .craft-intermediates li strong{white-space:nowrap;font-variant-numeric:tabular-nums;}
 #viewer.hidden-mode .craft-expansion-warning{margin:3px 0;color:#ffd991;font-size:.85rem;}
+
+.material-name-editor{min-width:0;}
+.material-direct{margin-top:5px;}
+.material-direct summary{cursor:pointer;font-size:.84rem;color:var(--text,#e4eef8);}
+.material-direct-fields{display:flex;align-items:end;gap:6px;flex-wrap:wrap;margin-top:5px;}
+.material-direct-fields label{flex:1 1 130px;min-width:0;}
+.material-direct-fields button{white-space:nowrap;}
+.material-direct-status{margin:3px 0 0;font-size:.8rem;overflow-wrap:anywhere;}
