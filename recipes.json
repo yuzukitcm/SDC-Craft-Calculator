@@ -567,7 +567,7 @@
       "recipes": [
         {
           "name": "個人武器",
-          "description": "労働力200",
+          "description": "",
           "labor": 200,
           "materials": [
             {
