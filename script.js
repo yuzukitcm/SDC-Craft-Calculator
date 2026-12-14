@@ -592,6 +592,70 @@ function stockBatchPlan(picks,source,multiplier=1n){
  return {raw,directRaw,intermediates,intermediateNeeds,warnings,labor};
 }
 function selectedLabor(entries,source){return stockBatchPlan(entries,source).labor;}
+function inventoryKeypad(){
+ const dialog=el('dialog','inventory-keypad');
+ dialog.setAttribute('aria-labelledby','inventoryKeypadTitle');
+ const heading=el('h3');heading.id='inventoryKeypadTitle';
+ const expression=el('input','inventory-keypad-expression');
+ Object.assign(expression,{type:'text',inputMode:'none',autocomplete:'off',maxLength:256,placeholder:'0'});
+ expression.setAttribute('aria-label','電卓の式');
+ const result=el('p','inventory-keypad-result');result.id='inventoryKeypadResult';result.setAttribute('role','status');
+ expression.setAttribute('aria-describedby',result.id);
+ const keys=el('div','inventory-keypad-keys'),actions=el('div','inventory-keypad-actions');
+ let base=0n,apply=null,replaceNext=false;
+ const total=()=>personalStockTotal(expression.value,base);
+ function preview(){
+  const n=total();
+  result.textContent=n===null?'数字と＋・−で、0以上になるように入力してください。':'合計：'+String(n);
+  expression.setAttribute('aria-invalid',String(n===null));
+  return n;
+ }
+ function calculate(){
+  const n=preview();
+  if(n===null)return;
+  expression.value=String(n);replaceNext=true;preview();
+ }
+ function key(symbol){
+  const value=expression.value;
+  if(symbol==='='){calculate();return;}
+  if(symbol==='C')expression.value='';
+  else if(symbol==='⌫')expression.value=value.slice(0,-1);
+  else if(symbol==='+'||symbol==='-')expression.value=value.trimEnd().replace(/[+＋−－-]$/,'')+symbol;
+  else if(replaceNext)expression.value=symbol;
+  else if(value.length<expression.maxLength)expression.value=value+symbol;
+  replaceNext=false;preview();
+ }
+ for(const [symbol,label] of [
+  ['7'],['8'],['9'],['+','足す'],
+  ['4'],['5'],['6'],['-','引く'],
+  ['1'],['2'],['3'],['⌫','1文字消す'],
+  ['C','式をクリア'],['0'],['=','イコール']
+ ]){
+  const control=btn(symbol==='+'?'＋':symbol==='-'?'−':symbol,'inventory-keypad-key',()=>key(symbol));
+  control.type='button';if(label)control.setAttribute('aria-label',label);
+  if(symbol==='=')control.classList.add('inventory-keypad-equals');
+  keys.append(control);
+ }
+ expression.oninput=()=>{replaceNext=false;preview();};
+ expression.onkeydown=e=>{
+  if(!e.isComposing&&e.key==='Enter'){e.preventDefault();calculate();expression.select();}
+ };
+ const cancel=btn('キャンセル','subtle-button',()=>dialog.close());
+ const use=btn('この数を反映','primary',()=>{
+  const n=preview();
+  if(n===null){expression.focus();return;}
+  apply?.(String(n));dialog.close();
+ });
+ cancel.type=use.type='button';
+ actions.append(cancel,use);dialog.append(heading,expression,result,keys,actions);
+ dialog.addEventListener('close',()=>{apply=null;});
+ return {dialog,open(name,value,current,onApply){
+  if(dialog.open)return;
+  heading.textContent=name+'の電卓';base=stockAmount(current)??0n;apply=onApply;
+  expression.value=value;replaceNext=!value||stockAmount(value)!==null;preview();
+  dialog.showModal();expression.focus();expression.select();
+ }};
+}
 // Dedicated editor shares stock with the reverse calculator, not with the public recipe catalog.
 function renderInventoryEditor(categories){
  const root=$('inventoryEditor');root.replaceChildren();refreshInventoryEditor=null;
@@ -607,7 +671,7 @@ function renderInventoryEditor(categories){
  const tally=el('p','muted inventory-tally');tally.setAttribute('role','status');
  const grid=el('div','inventory-grid inventory-editor-grid'),controls=el('div','inventory-controls'),actions=el('div','personal-stock-buttons');
  let only=false,intermediateOnly=false,materialNames,fields=new Map();
- const intermediateNames=new Set();
+ const intermediateNames=new Set(),keypad=inventoryKeypad();
  const initializedNames=()=>{
   if(materialNames)return materialNames;
   materialNames=new Set();
@@ -711,6 +775,13 @@ function renderInventoryEditor(categories){
      operatorButton.addEventListener('mousedown',e=>e.preventDefault());
      entry.append(operatorButton);
     }
+    const calculator=btn('電卓','inventory-operator inventory-open-keypad',()=>{
+     keypad.open(name,input.value,stockReverse.stock.get(name),value=>{
+      input.value=value;changed();commit(name,row);
+     });
+    });
+    calculator.type='button';calculator.setAttribute('aria-label',name+'の電卓');
+    entry.append(calculator);
     const caption=el('span','inventory-field-name',name);
     if(intermediateNames.has(name))caption.append(el('small','inventory-kind','中間素材'));
     label.append(caption,entry);grid.append(label);fields.set(name,row);
@@ -730,8 +801,8 @@ function renderInventoryEditor(categories){
   if(first){first.focus();first.select();}
  };
  controls.append(search,entered,intermediateFilter);actions.append(save,restore,clear);
- const help=el('p','muted','数量欄に 120+80-30 と入れて Enter、または欄の外を押すと 170 になります。＋・−ボタンでも入力できます。');help.id='inventoryArithmeticHelp';
- root.append(el('p','muted','原材料も中間素材も登録できます。保存はこのブラウザのみ。作れる数の逆算は、これまでどおり手持ちの原材料だけを使います。'),help,controls,tally,grid,actions,status);
+ const help=el('p','muted','数量欄に 120+80-30 と入れて Enter、または欄の外を押すと 170 になります。画面の数字キーで入力するなら、各素材の「電卓」を押してください。');help.id='inventoryArithmeticHelp';
+ root.append(el('p','muted','原材料も中間素材も登録できます。保存はこのブラウザのみ。作れる数の逆算は、これまでどおり手持ちの原材料だけを使います。'),help,controls,tally,grid,actions,status,keypad.dialog);
  refreshInventoryEditor=refresh;
  if(hiddenWorkspaceIs('inventory'))refresh();
 }
