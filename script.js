@@ -361,7 +361,11 @@ function recipeLabor(recipe){
  const match=note.match(/^労働力\s*[:：]?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*(?:ポイント)?$/);
  return match?BigInt(match[1].replaceAll(',','')):null;
 }
-const laborLabel='必要労働力（中間素材込み）';
+const laborLabel='必要労働力の合計';
+const laborBreakdownLabels={selected:'選んだパーツを作る分',intermediate:'中間素材を作る分'};
+function laborLines(plan){
+ return [laborLabel+'：'+formatLabor(plan),...Object.entries(laborBreakdownLabels).map(([key,label])=>'  '+label+'：'+formatLabor(plan[key])),'労働力ポーション（500回復／本）：'+formatPotions(plan)];
+}
 function formatLabor(plan,multiplier=1n){
  if(!plan.unknown.size)return fmt(plan.amount*multiplier);
  return (plan.known?'登録済み '+fmt(plan.amount*multiplier)+' ／ ':'')+'未設定：'+[...plan.unknown].join('、');
@@ -380,6 +384,8 @@ function renderCraftLabor(hasSelection){
  if(labor.hidden)return;
  const plan=selectedLabor(inputs,data);
  $('laborTotal').textContent=formatLabor(plan);
+ $('laborSelected').textContent=formatLabor(plan.selected);
+ $('laborIntermediate').textContent=formatLabor(plan.intermediate);
  $('potionTotal').textContent=formatPotions(plan);
 }
 let recipeSource,recipeLookup;
@@ -465,11 +471,13 @@ function intermediateCopyLines(items,source){
 }
 function stockBatchPlan(picks,source,multiplier=1n){
  const index=currentStockIndex(source),raw=new Map(),intermediates=new Map(),warnings=new Set(),demand=new Map();
- const labor={amount:0n,known:false,unknown:new Set()};
+ const laborBucket=()=>({amount:0n,known:false,unknown:new Set()});
+ const labor={...laborBucket(),selected:laborBucket(),intermediate:laborBucket()};
  function add(map,name,q){map.set(name,(map.get(name)||0n)+q);}
- function spend(name,amount,q){
-  if(amount==null){labor.unknown.add(name);return;}
-  labor.known=true;labor.amount+=amount*q;
+ function spend(bucket,name,amount,q){
+  if(amount==null){labor.unknown.add(name);bucket.unknown.add(name);return;}
+  const cost=amount*q;
+  labor.known=bucket.known=true;labor.amount+=cost;bucket.amount+=cost;
  }
  const edges=new Map(),visited=new Set(),path=[],cycles=new Set(),order=[];
  function scan(name){
@@ -484,13 +492,13 @@ function stockBatchPlan(picks,source,multiplier=1n){
   path.pop();visited.add(id);order.push(resolved);
  }
  function require(part,q){
-  if(part.blocked||cycles.has(part.name)){warnings.add(part.name);labor.unknown.add(part.name);}
+  if(part.blocked||cycles.has(part.name)){warnings.add(part.name);spend(labor.intermediate,part.name,null,q);}
   if(!part.row||cycles.has(part.name))add(raw,part.name,q);else add(demand,part.name,q);
  }
  const direct=[];
  for(const {recipe,q} of picks){
   const count=BigInt(q)*multiplier;if(count<=0n)continue;
-  spend(recipe.name,recipeLabor(recipe),count);
+  spend(labor.selected,recipe.name,recipeLabor(recipe),count);
   for(const [name,n] of stockMaterials(recipe)){
    direct.push([index.resolve(name),n*count]);scan(name);
   }
@@ -500,7 +508,7 @@ function stockBatchPlan(picks,source,multiplier=1n){
  for(const {name,row} of order.reverse()){
   const needed=demand.get(name);if(!needed)continue;
   const crafts=(needed+row.output-1n)/row.output;
-  add(intermediates,name,crafts*row.output);spend(name,row.labor,crafts);
+  add(intermediates,name,crafts*row.output);spend(labor.intermediate,name,row.labor,crafts);
   for(const [child,n] of edges.get(name))require(child,n*crafts);
  }
  return {raw,intermediates,warnings,labor};
@@ -528,7 +536,13 @@ function renderStockReverse(root,categories){
  const card=el('article','panel stock-reverse'),form=el('div','stock-pro-form'),overview=el('div','stock-pro-overview');
  const picker=el('div','stock-part-picker'),partRows=el('div','stock-part-rows');
  const list=el('div','stock-reverse-fields'),result=el('p','stock-reverse-result'),next=el('p','stock-pro-next'),shortages=el('ul','stock-pro-shortages');
- const labor=el('p','stock-pro-labor'),potions=el('p','stock-pro-potions');
+ const labor=el('div','stock-pro-labor'),potions=el('p','stock-pro-potions');
+ const laborValues=new Map();
+ for(const [key,label] of [['total',laborLabel],...Object.entries(laborBreakdownLabels)]){
+  const secondary=key==='total'?'':'labor-breakdown';
+  const value=el('strong',secondary);
+  laborValues.set(key,value);labor.append(el('span',secondary,label),value);
+ }
  const status=el('p','muted stock-pro-status'),fallback=el('textarea','stock-pro-copy');
  const stepsTitle=el('p','stock-pro-steps-title','作る中間素材'),steps=el('ul','stock-pro-shortages stock-pro-intermediates'),warning=el('p','muted stock-pro-warning');
  card.id='stockReverse';result.setAttribute('role','status');status.setAttribute('role','status');
@@ -617,10 +631,10 @@ function renderStockReverse(root,categories){
   const builds=sorted(targetPlan.intermediates);
   next.textContent=(multi?'入力した内訳（1セット）':fmt(requested)+' 個分')+'：'+(missing.length?'追加で集める原材料':'原材料はそろっています');
   displayRows(shortages,missing);for(const [name,n] of builds)steps.append(intermediateRow(name,n,data));stepsTitle.hidden=steps.hidden=!builds.length;
-  labor.textContent=laborLabel+'：'+formatLabor(targetPlan.labor);
+  for(const [key,value] of laborValues)value.textContent=formatLabor(key==='total'?targetPlan.labor:targetPlan.labor[key]);
   potions.textContent='労働力ポーション（500回復／本）：'+formatPotions(targetPlan.labor);
   labor.hidden=potions.hidden=false;copyButton.disabled=false;
-  copyLines=[...picks.map(({recipe,q})=>recipe.name+' × '+fmt(q*requested)),next.textContent,labor.textContent,potions.textContent,...(builds.length?['【作る中間素材】',...intermediateCopyLines(builds,data)]:[]),...(missing.length?['【追加で集める原材料】',...missing.map(([name,n])=>name+' × '+fmt(n))]:[]),...(warning.textContent?[warning.textContent]:[])];
+  copyLines=[...picks.map(({recipe,q})=>recipe.name+' × '+fmt(q*requested)),next.textContent,...laborLines(targetPlan.labor),...(builds.length?['【作る中間素材】',...intermediateCopyLines(builds,data)]:[]),...(missing.length?['【追加で集める原材料】',...missing.map(([name,n])=>name+' × '+fmt(n))]:[]),...(warning.textContent?[warning.textContent]:[])];
  }
  function renderFields(){
   const names=new Map();
@@ -839,13 +853,12 @@ function initExtra(){
  $('lockExtra').onclick=lockExtra;
  modeButtons();
 }
-function laborCopyLines(){const plan=selectedLabor(inputs,data);return [laborLabel+'：'+formatLabor(plan),'労働力ポーション（500回復／本）：'+formatPotions(plan)];}
 function craftCopyText(entries,doc,hidden){
  const r=compute(entries,hidden?null:doc?.materialWeights,hidden?doc:null);
  const lines=[hidden?'【黒市民専用・必要な原材料の合計】':'【必要素材の合計】',...sorted(r.map).map(([n,a])=>n+' × '+fmt(a))];
  if(r.intermediates.size)lines.push('【作る中間素材】',...intermediateCopyLines(sorted(r.intermediates),doc));
  if(r.warnings.size)lines.push(expansionWarning(r.warnings));
- if(hidden)lines.push(...laborCopyLines());
+ if(hidden)lines.push(...laborLines(selectedLabor(entries,doc)));
  else lines.push('必要空き重量：'+(r.missing.length?(r.grams>0n?formatKg(r.grams)+' ＋ ':'')+'未設定（'+r.missing.join('、')+'）':formatKg(r.grams)));
  return lines.join('\n');
 }

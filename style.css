@@ -1167,3 +1167,16 @@ body.black-only #publicTabs{margin-bottom:10px;}
  #viewer.hidden-mode .labor-availability small{display:none;}
  #viewer.hidden-mode .stock-part-results{max-height:max(125px,38dvh);}
 }
+
+
+/* Keep the total prominent while showing its two subtotals together. */
+#viewer.hidden-mode :is(.craft-labor,.stock-pro-labor):not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0, 43%);gap:4px 8px;align-items:start;
+}
+#viewer.hidden-mode :is(.craft-labor,.stock-pro-labor) strong{
+ max-width:none;text-align:right;min-width:0;font-variant-numeric:tabular-nums;
+}
+#viewer.hidden-mode :is(.craft-labor,.stock-pro-labor) .labor-breakdown{
+ color:#e2e3e6;font-size:.83rem;
+}
+#viewer.hidden-mode :is(.craft-labor,.stock-pro-labor) span.labor-breakdown{padding-inline-start:8px;}
