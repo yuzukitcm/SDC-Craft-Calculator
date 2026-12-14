@@ -1205,3 +1205,18 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode .personal-stock-buttons button{flex:0 1 auto;min-height:38px;}
 #viewer.hidden-mode .personal-stock-status{margin:6px 0 0;color:#f1deb8;}
 #viewer.hidden-mode .personal-stock-status:empty{margin:0;}
+
+
+#viewer.hidden-mode #hiddenInventoryPanel{flex:1;min-height:0;overflow:auto;scrollbar-color:#777b80 #2b2d30;padding:0 2px 8px;}
+#viewer.hidden-mode .inventory-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px;}
+#viewer.hidden-mode .inventory-controls input{flex:1 1 190px;min-width:0;margin:0;}
+#viewer.hidden-mode .inventory-controls button[aria-pressed=true]{background:#444b53;border-color:#a6adb6;}
+#viewer.hidden-mode .inventory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:6px;margin:5px 0 10px;max-height:50vh;overflow:auto;padding:3px;scrollbar-color:#777b80 #2b2d30;}
+#viewer.hidden-mode .inventory-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,40%);align-items:center;gap:6px;padding:5px 8px;margin:0;border:1px solid #55595e;border-radius:7px;background:#2f3237;overflow-wrap:anywhere;}
+#viewer.hidden-mode .inventory-field input{min-width:0;margin:0;text-align:right;}
+#viewer.hidden-mode .inventory-field input[aria-invalid=true]{outline:2px solid #ff9393;}
+@media(max-width:900px),(max-height:540px){
+ #viewer.hidden-mode .hidden-workspace-actions{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;}
+ #viewer.hidden-mode .hidden-workspace-actions button{padding-inline:3px;font-size:.84rem;}
+ #viewer.hidden-mode #hiddenInventoryPanel{overflow:visible;padding-inline:0;}
+}
