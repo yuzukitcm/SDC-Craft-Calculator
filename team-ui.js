@@ -3,14 +3,18 @@ const teamWorkspace=(()=>{
  const cfg=()=>window.SDC_TEAM_API;
  const pendingKey=()=>PERSONAL_STOCK_KEY+':pending-team-deposit-v1';
  let session=null, stock=new Map(), revision=0, busy=false, dirty=false, shown=false;
- const messages={auth:'チーム名か合言葉が違います。',exists:'同じ名前のチームがあります。「参加」を選ぶか、別の名前を使ってください。',stale:'別のメンバーが更新しました。最新の在庫を確認してください。',limit:'操作が多すぎます。1分ほど待ってからやり直してください。',invalid:'入力内容を確認してください。',capacity:'共有在庫の上限を超えます。'};
+ const messages={auth:'チーム名か合言葉が違います。',expired:'参加の有効期限が切れました。退出してから入り直してください。',unavailable:'チーム在庫に一時的につながりません。表示中の在庫や個人在庫はそのままです。',exists:'同じ名前のチームがあります。「参加」を選ぶか、別の名前を使ってください。',stale:'別のメンバーが更新しました。最新の在庫を確認してください。',limit:'操作が多すぎます。1分ほど待ってからやり直してください。',invalid:'入力内容を確認してください。',capacity:'共有在庫の上限を超えます。'};
  async function api(action,auth,params={}){
   const r=await fetch(cfg(),{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,team:auth.team,pass:auth.pass,...params}),
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...(auth.token?{token:auth.token}:{team:auth.team,pass:auth.pass}),...params}),
    cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)
   });
-  const result=await r.json();
-  if(!r.ok){const e=Error(messages[result.error]||'共有在庫に接続できませんでした。');e.code=result.error;throw e;}
+  let result;
+  try{result=await r.json();}catch{result={};}
+  if(!r.ok){
+   const code=result?.error||(r.status===429?'limit':r.status>=500?'unavailable':'connection');
+   const e=Error(messages[code]||'共有在庫に接続できませんでした。');e.code=code;throw e;
+  }
   if(!Number.isSafeInteger(result.revision)||!Array.isArray(result.stock))throw Error('共有在庫の応答を確認できませんでした。');
   return result;
  }
@@ -46,11 +50,12 @@ const teamWorkspace=(()=>{
    const enter=action=>run(async()=>{
     if(!name.value.trim()||pass.value.length<12){status.textContent='チーム名と12文字以上の合言葉を入力してください。';return;}
     const auth={team:name.value.trim(),pass:pass.value}, result=await api(action,auth);
-    session={team:result.name,pass:auth.pass};pass.value='';
+    if(typeof result.token!=='string')throw Error('参加の確認ができませんでした。');
+    session={team:result.name,token:result.token};pass.value='';
     accept(result);paint(action==='create'?'チームを作成しました。':'共有在庫を読み込みました。');
    });
-   const join=btn('参加','primary',enter('read'));join.type='submit';join.onclick=null;
-   form.onsubmit=e=>{e.preventDefault();enter('read')();};
+   const join=btn('参加','primary',enter('join'));join.type='submit';join.onclick=null;
+   form.onsubmit=e=>{e.preventDefault();enter('join')();};
    buttons.append(join,btn('チームを作る','subtle-button',enter('create')));
    form.append(nameLabel,passLabel,buttons);
    card.append(el('p','muted','チーム名と合言葉を知っているメンバーは、誰でも在庫を編集できます。個人の保存データは共有されません。'),form,status);return;
@@ -85,7 +90,7 @@ const teamWorkspace=(()=>{
    return rows;
   }
   buttons.append(
-   btn('共有在庫を保存','primary',run(async()=>{accept(await api('save',session,{revision,stock:savedEntries()}));paint('共有在庫を保存しました。');})),
+   btn('共有在庫を保存','primary',run(async()=>{if(!dirty){status.textContent='保存する変更はありません。';return;}accept(await api('save',session,{revision,stock:savedEntries()}));paint('共有在庫を保存しました。');})),
    btn('最新を読み込む','subtle-button',run(async()=>{if(dirty&&!confirm('共有在庫の未保存の変更を破棄しますか？'))return;accept(await api('read',session));paint('最新の共有在庫を読み込みました。');})),
    btn('退出','subtle-button',()=>{if(!dirty||confirm('共有在庫の未保存の変更を破棄しますか？')){session=null;stock=new Map();dirty=false;paint();}})
   );

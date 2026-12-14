@@ -5,7 +5,7 @@
  "vars": {"SITE_ORIGIN":"https://yuzukitcm.github.io"},
  "d1_databases": [{"binding":"DB","database_name":"sdc-team-stock","database_id":"REPLACE_WITH_D1_DATABASE_ID"}],
  "ratelimits": [
-  {"name":"IP_LIMIT","namespace_id":"1854201","simple":{"limit":30,"period":60}},
-  {"name":"TEAM_LIMIT","namespace_id":"1854202","simple":{"limit":20,"period":60}}
+  {"name":"IP_LIMIT","namespace_id":"1854201","simple":{"limit":90,"period":60}},
+  {"name":"AUTH_LIMIT","namespace_id":"1854202","simple":{"limit":12,"period":60}}
  ]
 }
