@@ -1197,7 +1197,7 @@ function editor(){
    if(hidden)rb.append(btn('画像から素材を読み取る','ocr-open',()=>openOCR(c,r)));
    rb.append(field('パーツ名',r.name,v=>r.name=v),field('説明（任意）',r.description,v=>r.description=v));
    if(hidden){
-    const laborField=field('1個あたりの労働力（任意）',r.labor,v=>{if(v==='')delete r.labor;else r.labor=v;},'number');
+    const laborField=field('1回のクラフトに必要な労働力（任意）',r.labor,v=>{if(v==='')delete r.labor;else r.labor=v;},'number');
     const laborInput=laborField.querySelector('input');laborInput.min='0';
     const inherited=recipeLabor({name:r.name,description:r.description});
     laborInput.placeholder=inherited===null?'未設定（不要なら0）':'説明の値：'+fmt(inherited);
