@@ -1237,3 +1237,6 @@ body.black-only #publicTabs{margin-bottom:10px;}
  #viewer.hidden-mode .hidden-workspace-actions{grid-template-columns:repeat(2,minmax(0,1fr));}
  #viewer.hidden-mode #hiddenTeamPanel{overflow:visible;padding-inline:0;}
 }
+
+#viewer.hidden-mode .team-transfer-quantity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-top:6px;}
+#viewer.hidden-mode .team-transfer-quantity :is(input,button){min-width:0;margin:0;}

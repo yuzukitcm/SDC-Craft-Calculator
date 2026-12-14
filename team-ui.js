@@ -135,7 +135,17 @@ const teamWorkspace=(()=>{
   const move=btn(pending?'移動を再確認':'チームへ移す','primary',run(async()=>{
    try{await deposit();}finally{try{if(localStorage.getItem(pendingKey()))move.textContent='移動を再確認';}catch{}}
   }));
-  transfer.append(heading,el('p','muted','保存済みの個人在庫から指定数を追加し、確認後に個人側から差し引きます。'),select,qty,move);
+  select.onchange=()=>{qty.value='';};
+  const max=btn('MAX','subtle-button',()=>{
+   try{
+    const amount=readPersonalStock().get(select.value);
+    if(!amount){status.textContent='先に移す素材を選んでください。';return;}
+    qty.value=amount;qty.focus();
+    status.textContent='保存済みの個人在庫を個数欄に入れました。まだ移していません。';
+   }catch{status.textContent='保存済みの個人在庫を読み込めませんでした。';}
+  });
+  const quantityRow=el('div','team-transfer-quantity');quantityRow.append(qty,max);
+  transfer.append(heading,el('p','muted','保存済みの個人在庫から指定数を追加し、確認後に個人側から差し引きます。'),select,quantityRow,move);
   if(pending)transfer.open=true;
   card.append(transfer);
  }
