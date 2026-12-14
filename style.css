@@ -1220,3 +1220,7 @@ body.black-only #publicTabs{margin-bottom:10px;}
  #viewer.hidden-mode .hidden-workspace-actions button{padding-inline:3px;font-size:.84rem;}
  #viewer.hidden-mode #hiddenInventoryPanel{overflow:visible;padding-inline:0;}
 }
+
+#viewer.hidden-mode .inventory-kind{
+ display:block;width:fit-content;margin-top:2px;padding:1px 5px;border:1px solid #597970;border-radius:4px;background:#2d3c37;color:#c3eee0;font-size:.68rem;
+}
