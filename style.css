@@ -1196,3 +1196,12 @@ body.black-only #publicTabs{margin-bottom:10px;}
 @media(max-width:420px){
  #viewer.hidden-mode .material-summary-heading h2{font-size:19px;}
 }
+
+
+#viewer.hidden-mode .personal-stock{grid-column:1/-1;min-width:0;border:1px solid #55595e;border-radius:9px;padding:8px 10px;background:#25282c;}
+#viewer.hidden-mode .personal-stock h3{font-size:.95rem;margin:0 0 4px;}
+#viewer.hidden-mode .personal-stock p{font-size:.83rem;margin:0 0 7px;overflow-wrap:anywhere;}
+#viewer.hidden-mode .personal-stock-buttons{display:flex;flex-wrap:wrap;gap:6px;}
+#viewer.hidden-mode .personal-stock-buttons button{flex:0 1 auto;min-height:38px;}
+#viewer.hidden-mode .personal-stock-status{margin:6px 0 0;color:#f1deb8;}
+#viewer.hidden-mode .personal-stock-status:empty{margin:0;}
