@@ -383,6 +383,20 @@ function stockAmount(raw){
  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value))return null;
  return BigInt(value.replaceAll(',',''));
 }
+// Parse integer additions/subtractions without executing the entered text.
+function personalStockTotal(raw,base){
+ const value=raw.normalize('NFKC').replaceAll('−','-').trim();
+ if(!value)return 0n;
+ const terms=value.matchAll(/([+-]?)\s*(\d{1,3}(?:,\d{3})+|\d+)\s*/g);
+ let end=0,total=/^[+-]/.test(value)?base:0n;
+ for(const match of terms){
+  if(match.index!==end||(end&&!match[1]))return null;
+  const n=stockAmount(match[2]);
+  if(n===null||String(n).length>32)return null;
+  total+=match[1]==='-'?-n:n;end+=match[0].length;
+ }
+ return end===value.length&&total>=0n&&String(total).length<=32?total:null;
+}
 // Personal stock stays in this browser profile; never include it in recipe publishing or URLs.
 function readPersonalStock(){
  const value=localStorage.getItem(PERSONAL_STOCK_KEY);
@@ -582,7 +596,7 @@ function selectedLabor(entries,source){return stockBatchPlan(entries,source).lab
 function renderInventoryEditor(categories){
  const root=$('inventoryEditor');root.replaceChildren();refreshInventoryEditor=null;
  if(activeMode!=='hidden'||!extraUnlocked)return;
- const status=el('p','muted personal-stock-status');status.setAttribute('role','status');
+ const status=el('p','muted personal-stock-status');status.id='inventoryStatus';status.setAttribute('role','status');
  if(!stockReverse.loaded){
   stockReverse.loaded=true;
   try{stockReverse.stock=readPersonalStock();}
@@ -591,7 +605,7 @@ function renderInventoryEditor(categories){
  const search=el('input');Object.assign(search,{id:'inventorySearch',type:'search',placeholder:'素材名で検索（例：プラスチック）',autocomplete:'off',maxLength:120});
  search.setAttribute('aria-label','手持ち素材を検索');
  const tally=el('p','muted inventory-tally');tally.setAttribute('role','status');
- const grid=el('div','inventory-grid'),controls=el('div','inventory-controls'),actions=el('div','personal-stock-buttons');
+ const grid=el('div','inventory-grid inventory-editor-grid'),controls=el('div','inventory-controls'),actions=el('div','personal-stock-buttons');
  let only=false,intermediateOnly=false,materialNames,fields=new Map();
  const intermediateNames=new Set();
  const initializedNames=()=>{
@@ -609,7 +623,7 @@ function renderInventoryEditor(categories){
   const terms=stockPickerTerms(search.value);let shown=0;
   for(const [name,row] of fields){
    const value=stockReverse.stock.get(name)??'';
-   row.label.hidden=!stockPickerMatches(row.key,terms)||(intermediateOnly&&!intermediateNames.has(name))||(only&&stockAmount(value)===0n);
+   row.label.hidden=!stockPickerMatches(row.key,terms)||(intermediateOnly&&!intermediateNames.has(name))||(only&&!row.dirty&&stockAmount(value)===0n);
    if(!row.label.hidden)shown++;
   }
   tally.textContent=shown?fmt(shown)+' / '+fmt(fields.size)+' 種類':'該当する素材はありません。';
@@ -622,8 +636,25 @@ function renderInventoryEditor(categories){
   intermediateOnly=!intermediateOnly;intermediateFilter.setAttribute('aria-pressed',String(intermediateOnly));applyFilter();
  });
  intermediateFilter.setAttribute('aria-pressed','false');
+ const invalidStockMessage='0以上の整数になるように、数字と＋・−を入力してください。';
+ function commit(name,row){
+  if(!row.dirty)return true;
+  const {input}=row;
+  const total=personalStockTotal(input.value,stockAmount(stockReverse.stock.get(name))??0n);
+  input.setAttribute('aria-invalid',String(total===null));
+  if(total===null){status.textContent=invalidStockMessage;return false;}
+  row.dirty=false;input.value=input.value.trim()?String(total):'';
+  if(input.value)stockReverse.stock.set(name,input.value);else stockReverse.stock.delete(name);
+  status.textContent='変更はまだ保存していません。';
+  return true;
+ }
  const save=btn('手持ち素材を保存','primary',()=>{
   try{
+   for(const [name,row] of fields)if(!commit(name,row)){
+    status.textContent=invalidStockMessage+' 前の保存は変更していません。';
+    if(!row.label.hidden)row.input.focus();
+    return;
+   }
    const count=writePersonalStock(stockReverse.stock);
    status.textContent=count===null?'手持ち数は0以上の整数で入力してください。前の保存は変更していません。':count?'このブラウザに '+fmt(count)+'種類を保存しました。':'このブラウザの保存データを消去しました。';
    if(count===null)for(const row of fields.values())if(!row.label.hidden&&row.input.getAttribute('aria-invalid')==='true'){row.input.focus();break;}
@@ -633,12 +664,12 @@ function renderInventoryEditor(categories){
   try{
    const saved=readPersonalStock();
    if(!saved.size){status.textContent='このブラウザには保存データがありません。';return;}
-   stockReverse.stock=saved;refresh();
+   stockReverse.stock=saved;for(const row of fields.values())row.dirty=false;refresh();
    status.textContent=fmt(saved.size)+'種類の手持ち素材を読み込みました。';
   }catch{status.textContent='このブラウザの保存データを読み込めませんでした。';}
  });
  const clear=btn('在庫をクリア','subtle-button',()=>{
-  stockReverse.stock.clear();refresh();
+  stockReverse.stock.clear();for(const row of fields.values())row.dirty=false;refresh();
   status.textContent='入力をクリアしました。保存済みの数は変更していません。';
  });
  function refresh(){
@@ -646,30 +677,48 @@ function renderInventoryEditor(categories){
   if(names.length!==fields.size||names.some(name=>!fields.has(name))){
    grid.replaceChildren();fields=new Map();
    for(const name of names){
-    const label=el('label','inventory-field'),input=el('input');
-    Object.assign(input,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:32,placeholder:'0'});
-    input.setAttribute('aria-label',name+'の登録数');
-    input.oninput=()=>{
-     const value=stockFieldValue(input);
-     if(value.trim())stockReverse.stock.set(name,value);else stockReverse.stock.delete(name);
-     input.setAttribute('aria-invalid',String(stockAmount(value)===null));
+    const label=el('div','inventory-field inventory-editor-field'),input=el('input'),entry=el('div','inventory-entry');
+    const row={label,input,key:searchKey(name),dirty:false};
+    Object.assign(input,{type:'text',inputMode:'numeric',autocomplete:'off',maxLength:256,placeholder:'0'});
+    input.setAttribute('aria-label',name+'の登録数');input.setAttribute('aria-describedby','inventoryArithmeticHelp inventoryStatus');
+    function changed(){
+     row.dirty=true;input.removeAttribute('aria-invalid');
      status.textContent='変更はまだ保存していません。';
-    };
+    }
+    input.oninput=changed;
+    input.onblur=()=>commit(name,row);
     input.onkeydown=e=>{
-     if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+     if(e.isComposing||e.keyCode===229)return;
+     if(e.key==='Escape'&&row.dirty){
+      e.preventDefault();row.dirty=false;input.value=stockReverse.stock.get(name)??'';
+      input.removeAttribute('aria-invalid');status.textContent='この欄の編集を取り消しました。';return;
+     }
+     if(e.key!=='Enter')return;
      e.preventDefault();
+     if(!commit(name,row))return;
      const visible=[...fields.values()].filter(item=>!item.label.hidden);
      const next=visible[visible.findIndex(item=>item.input===input)+1]?.input;
      if(next){next.focus();next.select();}else save.focus();
     };
+    entry.append(input);
+    for(const [symbol,operator,action] of [['＋','+','足す'],['−','-','引く']]){
+     const operatorButton=btn(symbol,'inventory-operator',()=>{
+      const next=input.value.replace(/[+＋−－-]\s*$/,'').trimEnd()+operator;
+      if(next.length>input.maxLength)return;
+      input.value=next;input.focus();input.setSelectionRange(next.length,next.length);changed();
+     });
+     operatorButton.type='button';operatorButton.setAttribute('aria-label',name+'に'+action);
+     operatorButton.addEventListener('mousedown',e=>e.preventDefault());
+     entry.append(operatorButton);
+    }
     const caption=el('span','inventory-field-name',name);
     if(intermediateNames.has(name))caption.append(el('small','inventory-kind','中間素材'));
-    label.append(caption,input);grid.append(label);fields.set(name,{label,input,key:searchKey(name)});
+    label.append(caption,entry);grid.append(label);fields.set(name,row);
    }
   }
-  for(const [name,{input}] of fields){
-   input.value=stockReverse.stock.get(name)??'';
-   input.setAttribute('aria-invalid',String(stockAmount(input.value)===null));
+  for(const [name,row] of fields)if(!row.dirty){
+   row.input.value=stockReverse.stock.get(name)??'';
+   row.input.setAttribute('aria-invalid',String(stockAmount(row.input.value)===null));
   }
   applyFilter();
  }
@@ -681,7 +730,8 @@ function renderInventoryEditor(categories){
   if(first){first.focus();first.select();}
  };
  controls.append(search,entered,intermediateFilter);actions.append(save,restore,clear);
- root.append(el('p','muted','原材料も中間素材も登録できます。保存はこのブラウザのみ。作れる数の逆算は、これまでどおり手持ちの原材料だけを使います。'),controls,tally,grid,actions,status);
+ const help=el('p','muted','数量欄に 120+80-30 と入れて Enter、または欄の外を押すと 170 になります。＋・−ボタンでも入力できます。');help.id='inventoryArithmeticHelp';
+ root.append(el('p','muted','原材料も中間素材も登録できます。保存はこのブラウザのみ。作れる数の逆算は、これまでどおり手持ちの原材料だけを使います。'),help,controls,tally,grid,actions,status);
  refreshInventoryEditor=refresh;
  if(hiddenWorkspaceIs('inventory'))refresh();
 }

@@ -1240,3 +1240,10 @@ body.black-only #publicTabs{margin-bottom:10px;}
 
 #viewer.hidden-mode .team-transfer-quantity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-top:6px;}
 #viewer.hidden-mode .team-transfer-quantity :is(input,button){min-width:0;margin:0;}
+
+#viewer.hidden-mode .inventory-editor-grid{grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));}
+#viewer.hidden-mode .inventory-editor-field{grid-template-columns:minmax(0,1fr) minmax(132px,52%);}
+#viewer.hidden-mode .inventory-entry{display:grid;grid-template-columns:minmax(0,1fr) 32px 32px;gap:4px;min-width:0;align-items:stretch;}
+#viewer.hidden-mode .inventory-entry input{padding-inline:5px;}
+#viewer.hidden-mode .inventory-entry .inventory-operator{display:grid;place-items:center;padding:0;min-height:38px;font-weight:700;font-size:1.05rem;}
+#viewer.hidden-mode .inventory-entry .inventory-operator:focus-visible{outline:2px solid #f1deb8;outline-offset:-3px;}
