@@ -972,14 +972,15 @@ function viewer(saved=new Map()){const root=$('recipes');root.replaceChildren();
 // 一度解除したブラウザでは状態だけを保存する。秘密情報には使用しない。
 function extraCodeMatches(value,source=data){return normalizedExtraCode(value)===configuredExtraCode(source);}
 function hiddenWorkspaceIs(view){return activeMode==='hidden'&&extraUnlocked&&hiddenWorkspaceView===view;}
-function nonCraftWorkspace(){return hiddenWorkspaceIs('tools')||hiddenWorkspaceIs('inventory');}
+function nonCraftWorkspace(){return hiddenWorkspaceIs('tools')||hiddenWorkspaceIs('inventory')||hiddenWorkspaceIs('team');}
 function syncHiddenWorkspace(){
- const hidden=activeMode==='hidden'&&extraUnlocked,tools=hiddenWorkspaceIs('tools'),inventory=hiddenWorkspaceIs('inventory'),other=tools||inventory,view=$('viewer');
- $('hiddenWorkspaceNav').hidden=!hidden;$('laborAvailability').hidden=!hidden||inventory;
- $('hiddenToolsPanel').hidden=!tools;$('hiddenInventoryPanel').hidden=!inventory;
+ const hidden=activeMode==='hidden'&&extraUnlocked,tools=hiddenWorkspaceIs('tools'),inventory=hiddenWorkspaceIs('inventory'),team=hiddenWorkspaceIs('team'),other=tools||inventory||team,view=$('viewer');
+ $('hiddenWorkspaceNav').hidden=!hidden;$('laborAvailability').hidden=!hidden||inventory||team;
+ $('hiddenToolsPanel').hidden=!tools;$('hiddenInventoryPanel').hidden=!inventory;$('hiddenTeamPanel').hidden=!team;
  $('hiddenCraftView').setAttribute('aria-pressed',String(!other));
  $('hiddenToolsView').setAttribute('aria-pressed',String(tools));
  $('hiddenInventoryView').setAttribute('aria-pressed',String(inventory));
+ $('hiddenTeamView').setAttribute('aria-pressed',String(team));
  view.querySelector('.craft-heading').hidden=other;
  view.querySelector('.layout').hidden=other;
  $('compactViewerNav').hidden=other;
@@ -990,6 +991,7 @@ function setHiddenWorkspaceView(view){
  hiddenWorkspaceView=view;
  if(view==='tools')refreshStockInputs?.();
  if(view==='inventory')refreshInventoryEditor?.();
+ if(view==='team')teamWorkspace.open();
  setCompactViewerPane('parts');
  syncHiddenWorkspace();
  scheduleMaterialFit();
@@ -1015,6 +1017,7 @@ function switchMode(mode){
  activeMode=mode;setCompactViewerPane('parts');modeButtons();viewer(restoreModeQuantities(mode));$('recipes').scrollTop=0;
 }
 function lockExtra(){
+ teamWorkspace.reset();
  stockReverse.stock.clear();stockReverse.loaded=false;stockReverse.parts=[];hiddenWorkspaceView='craft';$('laborAvailable').value='';$('laborAvailable').removeAttribute('aria-invalid');
  switchMode('normal');
  extraUnlocked=false;modeQuantities.hidden.clear();categoryFilters.hidden=null;viewerFilters.hidden={query:'',selected:false};
@@ -2153,6 +2156,7 @@ async function init(){
   $('hiddenCraftView').onclick=()=>setHiddenWorkspaceView('craft');
   $('hiddenToolsView').onclick=()=>setHiddenWorkspaceView('tools');
   $('hiddenInventoryView').onclick=()=>setHiddenWorkspaceView('inventory');
+  $('hiddenTeamView').onclick=()=>setHiddenWorkspaceView('team');
   $('laborAvailable').oninput=()=>{
    const input=$('laborAvailable');stockFieldValue(input);
    input.setAttribute('aria-invalid',String(stockAmount(input.value)===null));

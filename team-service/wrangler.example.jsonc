@@ -1,0 +1,11 @@
+// Copy to wrangler.jsonc locally and replace the database_id with your D1 ID.
+{
+ "name": "sdc-team-stock", "main": "worker.mjs", "compatibility_date": "2026-11-01",
+ "workers_dev": true, "preview_urls": false,
+ "vars": {"SITE_ORIGIN":"https://yuzukitcm.github.io"},
+ "d1_databases": [{"binding":"DB","database_name":"sdc-team-stock","database_id":"REPLACE_WITH_D1_DATABASE_ID"}],
+ "ratelimits": [
+  {"name":"IP_LIMIT","namespace_id":"1854201","simple":{"limit":30,"period":60}},
+  {"name":"TEAM_LIMIT","namespace_id":"1854202","simple":{"limit":20,"period":60}}
+ ]
+}

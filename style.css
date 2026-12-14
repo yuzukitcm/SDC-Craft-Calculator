@@ -1224,3 +1224,16 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode .inventory-kind{
  display:block;width:fit-content;margin-top:2px;padding:1px 5px;border:1px solid #597970;border-radius:4px;background:#2d3c37;color:#c3eee0;font-size:.68rem;
 }
+
+#viewer.hidden-mode #hiddenTeamPanel{flex:1;min-height:0;overflow:auto;padding:0 2px 8px;}
+#viewer.hidden-mode .team-stock-card{display:grid;gap:8px;min-width:0;}
+#viewer.hidden-mode .team-access{display:grid;gap:8px;max-width:460px;}
+#viewer.hidden-mode .team-access label{margin:0;}
+#viewer.hidden-mode .team-transfer{border:1px solid #55595e;border-radius:9px;padding:8px;}
+#viewer.hidden-mode .team-transfer summary{cursor:pointer;}
+#viewer.hidden-mode .team-transfer button{margin-top:8px;}
+#viewer.hidden-mode .team-stock-card .inventory-grid{max-height:42vh;}
+@media(max-width:900px),(max-height:540px){
+ #viewer.hidden-mode .hidden-workspace-actions{grid-template-columns:repeat(2,minmax(0,1fr));}
+ #viewer.hidden-mode #hiddenTeamPanel{overflow:visible;padding-inline:0;}
+}
