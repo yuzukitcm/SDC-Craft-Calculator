@@ -1094,9 +1094,23 @@ function viewer(saved=new Map()){const root=$('recipes');root.replaceChildren();
 function extraCodeMatches(value,source=data){return normalizedExtraCode(value)===configuredExtraCode(source);}
 function hiddenWorkspaceIs(view){return activeMode==='hidden'&&extraUnlocked&&hiddenWorkspaceView===view;}
 function nonCraftWorkspace(){return hiddenWorkspaceIs('tools')||hiddenWorkspaceIs('inventory')||hiddenWorkspaceIs('team');}
+function setupBlackCompactHeader(){
+ const recipeRefresh=$('publicRecipeRefresh');
+ document.querySelector('.hidden-hero-identity').append(recipeRefresh);
+ $('publicTabs').querySelector('.public-heading-left').classList.add('visually-hidden');
+ const workbar=el('div','black-workbar'),labor=el('details','black-labor-disclosure');
+ labor.id='blackLaborDisclosure';
+ const summary=el('summary','','労働力');
+ summary.append(el('span','black-labor-current',''));
+ labor.append(summary,$('laborAvailability'));
+ workbar.append($('compactViewerNav'),labor);
+ $('hiddenWorkspaceNav').after(workbar);
+ labor.addEventListener('toggle',scheduleMaterialFit);
+}
 function syncHiddenWorkspace(){
  const hidden=activeMode==='hidden'&&extraUnlocked,tools=hiddenWorkspaceIs('tools'),inventory=hiddenWorkspaceIs('inventory'),team=hiddenWorkspaceIs('team'),other=tools||inventory||team,view=$('viewer');
  $('hiddenWorkspaceNav').hidden=!hidden;$('laborAvailability').hidden=!hidden||inventory||team;
+ if(BLACK_ONLY)$('blackLaborDisclosure').hidden=$('laborAvailability').hidden;
  $('hiddenToolsPanel').hidden=!tools;$('hiddenInventoryPanel').hidden=!inventory;$('hiddenTeamPanel').hidden=!team;
  $('hiddenCraftView').setAttribute('aria-pressed',String(!other));
  $('hiddenToolsView').setAttribute('aria-pressed',String(tools));
@@ -2264,6 +2278,7 @@ async function init(){
  if(BLACK_ONLY){
   document.body.classList.add('black-only');
   document.title='黒市民専用計算機';
+  setupBlackCompactHeader();
  }
  try{
   const result=await loadWithSource();data=result.data;baseline=snapshot(data);notice('load','');if(!isAdmin)sourceMessage(result);
@@ -2280,7 +2295,9 @@ async function init(){
   $('hiddenTeamView').onclick=()=>setHiddenWorkspaceView('team');
   $('laborAvailable').oninput=()=>{
    const input=$('laborAvailable');stockFieldValue(input);
-   input.setAttribute('aria-invalid',String(stockAmount(input.value)===null));
+   const available=stockAmount(input.value);
+   input.setAttribute('aria-invalid',String(available===null));
+   if(BLACK_ONLY)$('blackLaborDisclosure').querySelector('.black-labor-current').textContent=available>0n?' '+fmt(available):'';
    renderCraftLabor(inputs.some(entry=>entry.q>0));refreshStockLabor?.();scheduleMaterialFit();
   };
   if(BLACK_ONLY){
