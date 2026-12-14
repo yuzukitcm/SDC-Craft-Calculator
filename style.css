@@ -1180,3 +1180,16 @@ body.black-only #publicTabs{margin-bottom:10px;}
  color:#e2e3e6;font-size:.83rem;
 }
 #viewer.hidden-mode :is(.craft-labor,.stock-pro-labor) span.labor-breakdown{padding-inline-start:8px;}
+
+
+#viewer.hidden-mode .material-summary-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:6px 10px;min-width:0;flex-wrap:wrap;
+}
+#viewer.hidden-mode .material-summary-heading h2{margin:0;}
+#viewer.hidden-mode #toggleMaterialBreakdown{white-space:nowrap;padding:5px 10px;min-height:34px;font-size:.84rem;}
+#viewer.hidden-mode #toggleMaterialBreakdown[aria-pressed=true]{background:#444b53;border-color:#a6adb6;}
+#viewer.hidden-mode .material-split-group{display:grid;gap:5px;min-width:0;}
+#viewer.hidden-mode .material-split-group h3{font-size:.91rem;color:#e2e3e6;margin:6px 0 1px;}
+#viewer.hidden-mode .material-split-group p{margin:0 0 5px;padding-inline:7px;}
+#viewer.hidden-mode .material-split-item small{display:block;padding:4px 8px;color:#c9cbd0;overflow-wrap:anywhere;}
+#viewer.hidden-mode .material-split-raw[open] .material-split-group{padding-top:6px;}

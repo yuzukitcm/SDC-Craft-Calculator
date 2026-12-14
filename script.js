@@ -178,9 +178,9 @@ function announceRecipeSave(target){
 }
 // 閲覧画面：各パーツの個数から素材を合算する。BigIntで整数精度を保持。
 function compute(entries,weights={},source=null){
- const map=new Map(),intermediates=new Map(),warnings=new Set();let count=0n,grams=0n;const missing=[];
+ let plan=null;const map=new Map(),intermediates=new Map(),warnings=new Set();let count=0n,grams=0n;const missing=[];
  if(source){
-  const plan=stockBatchPlan(entries,source);
+  plan=stockBatchPlan(entries,source);
   for(const [name,n] of plan.raw)map.set(name,n);
   for(const [name,n] of plan.intermediates)intermediates.set(name,n);
   for(const name of plan.warnings)warnings.add(name);
@@ -190,7 +190,7 @@ function compute(entries,weights={},source=null){
   if(!source)for(const [name,n] of stockMaterials(recipe))map.set(name,(map.get(name)||0n)+n*qty);
  }
  if(weights!==null)for(const [name,amount] of map){const g=Object.hasOwn(weights,name)?weightGrams(weights[name]):null;if(g===null)missing.push(name);else grams+=g*amount;}
- return {map,count,grams,missing,intermediates,warnings};
+ return {map,count,grams,missing,intermediates,warnings,plan};
 }
 function sorted(map){return [...map].sort((a,b)=>a[0].localeCompare(b[0],'ja'));}
 // 公開画面の検索・選択中フィルターは通常/隠しごとに独立。計算対象は全入力のまま。
@@ -242,8 +242,13 @@ function setCompactViewerPane(pane,focus=false){
   else $('compactParts').focus({preventScroll:true});
  }
 }
+let craftMaterialBreakdown=false;
 function initViewerControls(){
  initMaterialFit();
+ $('toggleMaterialBreakdown').onclick=()=>{
+  craftMaterialBreakdown=!craftMaterialBreakdown;
+  recalc();
+ };
  $('compactParts').onclick=()=>setCompactViewerPane('parts',true);
  $('compactSummary').onclick=()=>setCompactViewerPane('summary',true);
  const search=$('partSearch');search.oninput=()=>{viewerFilters[activeMode].query=search.value;updateViewerFilters(true);};
@@ -304,7 +309,9 @@ function initMaterialFit(){
 function recalc(){
  const hidden=activeMode==='hidden',r=compute(inputs,hidden?null:data?.materialWeights,hidden?data:null);totals=r.map;
  $('summaryTitle').textContent=hidden?'必要な原材料の合計':'必要素材の合計';
- $('craftIntermediates').hidden=!r.intermediates.size;
+ const split=hidden&&craftMaterialBreakdown,toggle=$('toggleMaterialBreakdown');
+ toggle.hidden=!hidden;toggle.setAttribute('aria-pressed',String(split));
+ $('craftIntermediates').hidden=split||!r.intermediates.size;
  $('craftIntermediatesLabel').textContent='作る中間素材（'+fmt(r.intermediates.size)+'種類）';
  const intermediateRows=$('craftIntermediatesList');intermediateRows.replaceChildren();
  for(const [name,amount] of sorted(r.intermediates))intermediateRows.append(intermediateRow(name,amount,data));
@@ -318,13 +325,47 @@ function recalc(){
  }
  renderCraftLabor(r.count>0n);
  const list=$('totals');list.replaceChildren();
- if(!totals.size)list.append(el('p','empty','作成するパーツを選択してください。'));
- for(const [n,a] of sorted(totals)){
-  const row=el('div','material');const amount=el('strong','',fmt(a));row.append(el('span','material-name',n),amount);list.append(row);
- }
+ if(r.count===0n||(!split&&!totals.size))list.append(el('p','empty','作成するパーツを選択してください。'));
+ else if(split)renderMaterialBreakdown(list,r.plan,data);
+ else for(const [name,amount] of sorted(totals))list.append(craftMaterialRow(name,amount));
  $('copy').disabled=!totals.size;$('reset').disabled=r.count===0n;$('copyStatus').textContent='';
  $('mobileCount').textContent=fmt(r.count)+' 個選択中';$('mobileSummaryBar').hidden=isHiddenToolsView()||r.count===0n;
  updateViewerFilters();scheduleMaterialFit();
+}
+function craftMaterialRow(name,amount){
+ const row=el('div','material');
+ row.append(el('span','material-name',name),el('strong','',fmt(amount)));
+ return row;
+}
+function renderMaterialBreakdown(list,plan,source){
+ function group(title,items,bodyFor=craftMaterialRow){
+  const section=el('section','material-split-group'),titleNode=el('h3','',title);
+  section.append(titleNode);
+  for(const [name,count] of sorted(items))section.append(bodyFor(name,count));
+  if(!items.size)section.append(el('p','muted','なし'));
+  return section;
+ }
+ list.append(group('必要な中間素材',plan.intermediateNeeds,(name,needed)=>{
+  const card=el('div','material-split-item'),produced=plan.intermediates.get(name);
+  card.append(craftMaterialRow(name,needed));
+  if(produced>needed)card.append(el('small','muted','まとめて作ると '+fmt(produced)+' 個（余り '+fmt(produced-needed)+' 個）'));
+  for(const method of alternativeCrafts(name,source))
+   card.append(el('small','muted','別レシピ（参考・合計に含めない）：'+method));
+  return card;
+ }));
+ list.append(group('それ以外の素材（直接使う分）',plan.directRaw));
+ const usedForIntermediate=new Map();
+ for(const [name,count] of plan.raw){
+  const rest=count-(plan.directRaw.get(name)??0n);
+  if(rest>0n)usedForIntermediate.set(name,rest);
+ }
+ if(usedForIntermediate.size){
+  const more=el('details','craft-intermediates material-split-raw');
+  more.append(el('summary','','中間素材を作るための原材料（'+fmt(usedForIntermediate.size)+'種類）'));
+  const rows=el('div','material-split-group');
+  for(const [name,count] of sorted(usedForIntermediate))rows.append(craftMaterialRow(name,count));
+  more.append(rows);list.append(more);
+ }
 }
 // 黒市民向け：同じ名前の必要素材を合算して、在庫の最小商を求める。
 const stockReverse={stock:new Map(),parts:[]};
@@ -470,7 +511,7 @@ function intermediateCopyLines(items,source){
  return items.flatMap(([name,n])=>[name+' × '+fmt(n),...alternativeCrafts(name,source).map(method=>'  別レシピ（参考・合計に含めない）：'+method)]);
 }
 function stockBatchPlan(picks,source,multiplier=1n){
- const index=currentStockIndex(source),raw=new Map(),intermediates=new Map(),warnings=new Set(),demand=new Map();
+ const index=currentStockIndex(source),raw=new Map(),directRaw=new Map(),intermediates=new Map(),intermediateNeeds=new Map(),warnings=new Set(),demand=new Map();
  const laborBucket=()=>({amount:0n,known:false,unknown:new Set()});
  const labor={...laborBucket(),selected:laborBucket(),intermediate:laborBucket()};
  function add(map,name,q){map.set(name,(map.get(name)||0n)+q);}
@@ -491,9 +532,12 @@ function stockBatchPlan(picks,source,multiplier=1n){
   for(const [child] of children)scan(child.name);
   path.pop();visited.add(id);order.push(resolved);
  }
- function require(part,q){
+ function require(part,q,fromSelection=false){
   if(part.blocked||cycles.has(part.name)){warnings.add(part.name);spend(labor.intermediate,part.name,null,q);}
-  if(!part.row||cycles.has(part.name))add(raw,part.name,q);else add(demand,part.name,q);
+  if(!part.row||cycles.has(part.name)){
+   add(raw,part.name,q);
+   if(fromSelection)add(directRaw,part.name,q);
+  }else add(demand,part.name,q);
  }
  const direct=[];
  for(const {recipe,q} of picks){
@@ -503,15 +547,15 @@ function stockBatchPlan(picks,source,multiplier=1n){
    direct.push([index.resolve(name),n*count]);scan(name);
   }
  }
- for(const [part,q] of direct)require(part,q);
+ for(const [part,q] of direct)require(part,q,true);
  // Parents precede children, so shared intermediate demand is rounded just once.
  for(const {name,row} of order.reverse()){
   const needed=demand.get(name);if(!needed)continue;
   const crafts=(needed+row.output-1n)/row.output;
-  add(intermediates,name,crafts*row.output);spend(labor.intermediate,name,row.labor,crafts);
+  intermediateNeeds.set(name,needed);add(intermediates,name,crafts*row.output);spend(labor.intermediate,name,row.labor,crafts);
   for(const [child,n] of edges.get(name))require(child,n*crafts);
  }
- return {raw,intermediates,warnings,labor};
+ return {raw,directRaw,intermediates,intermediateNeeds,warnings,labor};
 }
 function selectedLabor(entries,source){return stockBatchPlan(entries,source).labor;}
 function stockPickerTerms(value){return searchKey(value).trim().split(/\s+/).filter(Boolean);}
