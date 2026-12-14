@@ -21,9 +21,12 @@ test('bounded auth, free-plan traffic, concurrency and idempotent deposits',asyn
  const preflight=await send(null,'OPTIONS');assert.equal(preflight.status,204);
  assert.equal(preflight.head.get('Access-Control-Max-Age'),'600');assert.equal(authCalls,0);assert.equal(reads,0);
  assert.equal((await send({action:'read'},'POST','https://wrong.test')).status,404);
- const credentials={team:'無料QA',pass:'PrivateTestingPassphrase1234'};
+ assert.equal((await send({action:'create',team:'一文字QA',pass:'🔑'})).status,400);
+ assert.equal((await send({action:'join',team:'一文字QA',pass:'あ'})).status,400);
+ assert.equal(authCalls,0);
+ const credentials={team:'無料QA',pass:'あ🔑'};
  const created=await send({action:'create',...credentials});assert.equal(created.status,201);
- assert.equal((await send({action:'join',...credentials,pass:'WrongPassphrase12345'})).status,401);
+ assert.equal((await send({action:'join',...credentials,pass:'あ🔒'})).status,401);
  const joined=await send({action:'join',...credentials});assert.equal(joined.status,200);
  const token=joined.body.token;
  const limited=await send({action:'join',...credentials});assert.equal(limited.status,429);assert.equal(limited.head.get('Retry-After'),'60');
@@ -39,5 +42,9 @@ test('bounded auth, free-plan traffic, concurrency and idempotent deposits',asyn
  const deposit={action:'deposit',token,id:crypto.randomUUID(),material:'電子基板',quantity:'12'};
  assert.deepEqual((await send(deposit)).body.stock,[['電子基板','15']]);
  const unchanged=writes;assert.deepEqual((await send(deposit)).body.stock,[['電子基板','15']]);assert.equal(writes,unchanged);
+ authCalls=0;
+ const longPass={team:'従来QA',pass:'PrivateTestingPassphrase1234'};
+ assert.equal((await send({action:'create',...longPass})).status,201);
+ assert.equal((await send({action:'join',...longPass})).status,200);
  ipAllowed=false;assert.equal((await send({action:'read',token})).status,429);
 });

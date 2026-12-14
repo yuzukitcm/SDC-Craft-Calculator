@@ -58,7 +58,7 @@ export default {async fetch(request,env){
   const key=await hmac(env.TEAM_PEPPER), db=env.DB;
   const pack=row=>({name:row.team_name,revision:row.revision,stock:JSON.parse(row.inventory)});
   if(body.action==='create'||body.action==='join'){
-   if(typeof body.team!=='string'||body.team.length>128||typeof body.pass!=='string'||body.pass.length<12||body.pass.length>128)return respond(400,{error:'invalid'});
+   if(typeof body.team!=='string'||body.team.length>128||typeof body.pass!=='string'||[...body.pass].length<2||body.pass.length>128)return respond(400,{error:'invalid'});
    const name=body.team.normalize('NFKC').trim().replace(/ +/g,' ');
    const team=name.toLowerCase();
    if(!goodText(name,48))return respond(400,{error:'invalid'});

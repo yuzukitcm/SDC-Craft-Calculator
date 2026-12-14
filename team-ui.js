@@ -44,11 +44,11 @@ const teamWorkspace=(()=>{
   if(!session){
    const name=el('input'),pass=el('input'),form=el('form','team-access');
    Object.assign(name,{type:'text',maxLength:48,required:true,autocomplete:'off'});
-   Object.assign(pass,{type:'password',minLength:12,maxLength:128,required:true,autocomplete:'new-password'});
-   const nameLabel=el('label','','チーム名'),passLabel=el('label','','合言葉（12文字以上）');
+   Object.assign(pass,{type:'password',minLength:2,maxLength:128,required:true,autocomplete:'new-password'});
+   const nameLabel=el('label','','チーム名'),passLabel=el('label','','合言葉（2文字以上）');
    nameLabel.append(name);passLabel.append(pass);
    const enter=action=>run(async()=>{
-    if(!name.value.trim()||pass.value.length<12){status.textContent='チーム名と12文字以上の合言葉を入力してください。';return;}
+    if(!name.value.trim()||[...pass.value].length<2){status.textContent='チーム名と2文字以上の合言葉を入力してください。';return;}
     const auth={team:name.value.trim(),pass:pass.value}, result=await api(action,auth);
     if(typeof result.token!=='string')throw Error('参加の確認ができませんでした。');
     session={team:result.name,token:result.token};pass.value='';
