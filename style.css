@@ -1193,3 +1193,6 @@ body.black-only #publicTabs{margin-bottom:10px;}
 #viewer.hidden-mode .material-split-group p{margin:0 0 5px;padding-inline:7px;}
 #viewer.hidden-mode .material-split-item small{display:block;padding:4px 8px;color:#c9cbd0;overflow-wrap:anywhere;}
 #viewer.hidden-mode .material-split-raw[open] .material-split-group{padding-top:6px;}
+@media(max-width:420px){
+ #viewer.hidden-mode .material-summary-heading h2{font-size:19px;}
+}
