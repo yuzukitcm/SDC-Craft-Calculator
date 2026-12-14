@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#081421">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://sdc-team-stock.verdefolletto1112.workers.dev; img-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=black-usability-1"><script src="team-config.js?v=2" defer></script><script src="team-ui.js?v=4" defer></script><script src="script.js?v=black-usability-1" defer></script>
+<title>SDC | クラフト素材計算機</title><link rel="stylesheet" href="style.css?v=sdc-usability-2"><script src="team-config.js?v=2" defer></script><script src="team-ui.js?v=4" defer></script><script src="script.js?v=sdc-usability-2" defer></script>
 </head><body>
 <!-- SDCブランド：添付のサメ・柴犬イラストをヘッダーに使用。画像はsdc-mascots.webpを差し替えるだけで更新可能。 -->
 <header class="sdc-hero">
@@ -33,13 +33,13 @@
  <div id="extraUnlocked" hidden><div class="extra-tabs" role="group" aria-label="計算機切り替え"><button id="normalMode" type="button" aria-pressed="true">通常計算機</button><button id="hiddenMode" type="button" aria-pressed="false">黒市民専用計算機</button><button id="lockExtra" type="button" class="subtle-button">隠す</button></div></div>
 </div><div id="mobileSummaryBar" class="mobile-summary-bar" hidden><div><strong id="mobileCount">0 個選択中</strong><span id="mobileWeight">必要空き重量：0 g</span></div><button id="jumpToSummary" type="button" class="primary">素材合計を見る</button></div></section>
 <section id="quoteViewer" hidden aria-labelledby="craft-heading">
- <p class="muted quote-guide">項目の＋・−で数量を変更すると、見積もりに自動で反映されます。</p>
+ <p class="muted quote-guide">＋・−か数量欄で個数を入力し、「明細」で内容を確認できます。合計はコイン計算にも使えます。</p>
  <nav id="quoteCategoryNav" class="quote-category-nav" aria-label="見積もりカテゴリ"></nav>
  <div id="quotePriceList" class="quote-price-list"></div>
  <details class="panel quote-manual"><summary>その他の項目（自由入力）</summary><button id="quoteAddManual" type="button">＋ 自由入力を追加</button><div id="quoteRows"></div></details>
  <aside class="quote-fixed-summary" aria-label="見積もり合計">
  <div class="quote-fixed-inner"><section id="quoteDetails" class="quote-details" hidden aria-label="選択した項目の明細"><h3>お見積もり明細</h3><div id="quoteDetailRows"></div></section>
- <div class="quote-bottom-row"><div class="quote-total-block"><span>合計（<span id="quoteSelectedCount">0</span>項目）</span><strong id="quoteTotal" aria-live="polite">0 円</strong></div>
+ <div class="quote-bottom-row"><div class="quote-total-block"><span>見積合計（<span id="quoteSelectedCount">0</span>項目）</span><strong id="quoteTotal" aria-live="polite">0 円</strong></div>
  <div class="quote-actions"><button id="quoteToggleDetails" type="button" aria-expanded="false" aria-controls="quoteDetails">明細</button><button id="quoteReset" type="button">クリア</button><button id="quoteCopy" class="primary" type="button" disabled>コピー</button></div></div>
  <p id="quoteWarning" role="status" class="muted"></p><p id="quoteStatus" class="muted" role="status"></p><label id="quoteCopyFallback" hidden>コピー用見積もり<textarea id="quoteCopyText" readonly rows="4"></textarea></label></div>
  </aside></section>
@@ -54,7 +54,7 @@
  </div></section>
  <!-- #admin は表示切替のみ。認証ではない。有効なトークンと書込権限なしにGitHubへの保存はできない。 -->
 <template id="adminTemplate"><section id="admin" hidden><h2>レシピ管理画面</h2><a href="./">← 計算機に戻る</a><section class="admin-savebar panel" aria-label="レシピ保存操作">
-  <div class="savebar-title"><h3>管理メニュー</h3><span id="draftState" class="muted" role="status">読み込み中</span></div>
+  <div class="savebar-title"><h3>管理メニュー</h3><span id="draftState" class="muted" role="status">読み込み中</span></div><p class="muted admin-save-guide">編集中の内容はこのブラウザの下書きです。「公開（保存）」で全員に反映します。</p>
   <nav id="adminTabs" class="admin-tabs" aria-label="管理画面の切り替え">
  <button id="adminTabNormal" type="button" data-admin-tab="normal" aria-pressed="true" aria-controls="adminRecipePane">通常レシピ <span id="adminNormalCount"></span></button>
  <button id="adminTabHidden" type="button" data-admin-tab="hidden" aria-pressed="false" aria-controls="adminRecipePane">隠しレシピ <span id="adminHiddenCount"></span></button>
@@ -83,7 +83,7 @@
  <div id="ocrPreviewWrap" class="ocr-preview-wrap" hidden><img id="ocrPreview" alt="読み取り対象の画像。ドラッグで素材欄を選択できます。" draggable="false"><div id="ocrSelection" hidden></div><div id="ocrPartSelection" hidden></div></div>
  <p id="ocrCropNote" class="muted">水色の枠＝素材欄、金色の枠＝出力アイテム名。全画面は自動指定し、必要に応じて選択ボタンとドラッグで調整できます。素材欄だけの画像ではパーツ名を手入力、または金色の範囲を指定してください。</p><div class="ocr-region-controls"><button id="ocrSelectMaterials" type="button" aria-pressed="true">素材欄の範囲を指定</button><button id="ocrSelectPart" type="button" aria-pressed="false">パーツ名の範囲を指定</button><button id="ocrResetCrop" type="button">範囲を初期化</button></div>
  <div class="toolbar"><button id="ocrScan" type="button" class="primary" disabled>高精度で読み取る</button><span id="ocrStatus" class="muted" role="status"></span></div>
- <label>読み取った文字（修正可能）<textarea id="ocrText" rows="6" placeholder="素材名 × 個数 を1行ずつ入力すると手動でも取り込めます。"></textarea></label>
+ <label>読み取った文字（修正可能）<textarea id="ocrText" rows="6" placeholder="例：鉄 × 5（1行に1つ）。鉄 2/5 なら右側の5を必要数として使います。"></textarea></label>
  <div class="toolbar"><button id="ocrParse" type="button">素材候補を抽出</button><button id="ocrAddRow" type="button">＋ 素材候補を追加</button></div>
  <p id="ocrUnmatched" class="muted"></p><div id="ocrRows"></div>
  <p id="ocrNewSummary" class="ocr-new-summary" role="status"></p><p class="muted">登録済み素材を優先照合します。新規素材は「新規登録を許可」にチェックしたものだけ、適用時に自動登録します。重量は空欄のまま「素材・重量」タブで後から設定できます。画像自体は保存されません。</p>

@@ -1312,3 +1312,16 @@ body.black-only #recipeSource.recipe-manual-live:not(:empty){
  background:#25282c;color:#f2f3f4;white-space:normal;overflow-wrap:anywhere;
  font-size:.82rem;line-height:1.4;pointer-events:none;
 }
+
+/* Keep invalid estimates visible while preserving the last accepted quantity. */
+#quoteViewer input[aria-invalid=true]{border-color:#ff9999;outline:1px solid #ff9999;outline-offset:1px;}
+#quoteViewer #quoteWarning:not(:empty){color:#ffcfb0;}
+#admin .admin-save-guide{font-size:12px;line-height:1.3;}
+@media(max-width:600px){
+ #admin .admin-tabs{grid-template-columns:repeat(3,minmax(0,1fr));}
+ #admin .admin-tabs button{font-size:12px;gap:3px;min-height:36px;}
+}
+@media(max-height:520px){
+ #admin .admin-savebar{position:static;}
+ #admin :is(.category-editor,.recipe-editor,.ocr-panel){scroll-margin-top:12px;}
+}
