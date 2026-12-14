@@ -35,9 +35,10 @@ const teamWorkspace=(()=>{
    return async()=>{
     if(busy)return;busy=true;
     for(const node of card.querySelectorAll('button,input,select'))node.disabled=true;
+    let recoverFocus=null;
     try{await task();}
-    catch(error){status.textContent=error.code?error.message:(error.message.includes('ください')||error.message.includes('でした')?error.message:'接続を確認できませんでした。もう一度お試しください。');}
-    finally{busy=false;for(const node of card.querySelectorAll('button,input,select'))node.disabled=false;}
+    catch(error){status.textContent=error.code?error.message:(error.message.includes('ください')||error.message.includes('でした')?error.message:'接続を確認できませんでした。もう一度お試しください。');recoverFocus=error.focus;}
+    finally{busy=false;for(const node of card.querySelectorAll('button,input,select'))node.disabled=false;recoverFocus?.focus();}
    };
   }
   if(!cfg()){card.append(el('p','muted','チーム在庫の接続先はまだ設定されていません。個人在庫はいつもどおり使えます。'));return;}
@@ -58,7 +59,7 @@ const teamWorkspace=(()=>{
    form.onsubmit=e=>{e.preventDefault();enter('join')();};
    buttons.append(join,btn('チームを作る','subtle-button',enter('create')));
    form.append(nameLabel,passLabel,buttons);
-   card.append(el('p','muted','チーム名と合言葉を知っているメンバーは、誰でも在庫を編集できます。個人の保存データは共有されません。'),form,status);return;
+   card.append(el('p','muted','初めてなら「チームを作る」、既存チームなら同じチーム名と合言葉で「参加」。メンバーは誰でもチーム在庫を編集できます。'),form,status);return;
   }
   card.append(el('h3','',session.team),status);
   const search=el('input');Object.assign(search,{type:'search',placeholder:'共有素材を検索',autocomplete:'off'});search.setAttribute('aria-label','共有素材を検索');
@@ -74,7 +75,12 @@ const teamWorkspace=(()=>{
    const field=el('label','inventory-field'),input=el('input');
    Object.assign(input,{type:'text',inputMode:'numeric',autocomplete:'off',placeholder:'0',value:stock.get(name)||''});
    input.maxLength=32;input.setAttribute('aria-label',name+'のチーム在庫');
-   input.oninput=()=>{const value=stockFieldValue(input);stock.set(name,value);dirty=true;status.textContent='共有在庫に未保存の変更があります。';input.setAttribute('aria-invalid',String(stockAmount(value)===null));};
+   input.oninput=()=>{
+    // Keep an invalid draft visible instead of treating pasted text as a request to remove inventory.
+    const value=input.value;stock.set(name,value);dirty=true;
+    status.textContent='共有在庫に未保存の変更があります。';
+    input.setAttribute('aria-invalid',String(stockAmount(value)===null));
+   };
    field.append(el('span','',name),input);grid.append(field);fields.set(name,field);
   }
   search.oninput=()=>{
@@ -84,7 +90,15 @@ const teamWorkspace=(()=>{
   function savedEntries(){
    const rows=[];
    for(const [name,value] of stock){
-    const n=stockAmount(value);if(n===null)throw Error('数量は0以上の整数で入力してください。');
+    const n=stockAmount(value);
+    if(n===null||String(n).length>32){
+     const field=fields.get(name);
+     if(field?.hidden){search.value='';search.oninput();}
+     const input=field?.querySelector('input');
+     input?.setAttribute('aria-invalid','true');
+     const error=Error(name+'：数量は0以上の整数で入力してください。共有在庫は変更していません。');
+     error.focus=input;throw error;
+    }
     if(n>0n)rows.push([name,String(n)]);
    }
    return rows;
@@ -94,7 +108,7 @@ const teamWorkspace=(()=>{
    btn('最新を読み込む','subtle-button',run(async()=>{if(dirty&&!confirm('共有在庫の未保存の変更を破棄しますか？'))return;accept(await api('read',session));paint('最新の共有在庫を読み込みました。');})),
    btn('退出','subtle-button',()=>{if(!dirty||confirm('共有在庫の未保存の変更を破棄しますか？')){session=null;stock=new Map();dirty=false;paint();}})
   );
-  card.append(search,grid,buttons);
+  card.append(el('p','muted','数量を直したら「共有在庫を保存」。ほかの人の変更を見るには「最新を読み込む」を押してください。'),search,grid,buttons);
   const transfer=el('details','team-transfer'),heading=el('summary','','個人在庫から移す'),select=el('select'),qty=el('input');
   select.setAttribute('aria-label','移す素材');Object.assign(qty,{type:'text',inputMode:'numeric',maxLength:32,placeholder:'移す個数',autocomplete:'off'});qty.setAttribute('aria-label','移す個数');
   const chooseMaterial=el('option','','素材を選ぶ');chooseMaterial.value='';select.append(chooseMaterial);
@@ -150,7 +164,7 @@ const teamWorkspace=(()=>{
    }catch{status.textContent='保存済みの個人在庫を読み込めませんでした。';}
   });
   const quantityRow=el('div','team-transfer-quantity');quantityRow.append(qty,max);
-  transfer.append(heading,el('p','muted','保存済みの個人在庫から指定数を追加し、確認後に個人側から差し引きます。'),select,quantityRow,move);
+  transfer.append(heading,el('p','muted','「手持ち素材登録」で保存した素材を移せます。MAXは全個数を入力するだけ。「チームへ移す」を押すと、個人から減り、チームに増えます。'),select,quantityRow,move);
   if(pending)transfer.open=true;
   card.append(transfer);
  }

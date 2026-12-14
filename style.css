@@ -1303,3 +1303,12 @@ body.black-only #viewer.hidden-mode .black-labor-disclosure #laborAvailable{min-
  }
  body.black-only #viewer.hidden-mode .black-workbar .compact-viewer-nav button{min-height:29px;font-size:.8rem;line-height:1.15;padding:2px;}
 }
+
+/* Manual updates announce their result even where the narrow header hides routine source text. */
+body.black-only #recipeSource.recipe-manual-live:not(:empty){
+ position:fixed;z-index:25;inset:auto 12px 65px auto;box-sizing:border-box;
+ width:max-content;height:auto;max-width:calc(100vw - 24px);clip-path:none;
+ padding:7px 10px;border:1px solid #81868c;border-radius:6px;
+ background:#25282c;color:#f2f3f4;white-space:normal;overflow-wrap:anywhere;
+ font-size:.82rem;line-height:1.4;pointer-events:none;
+}

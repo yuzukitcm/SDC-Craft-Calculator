@@ -141,14 +141,31 @@ function preservedQuantities(){
  for(const [k,n] of counts)if(n!==1)values.delete(k);
  return values;
 }
+let recipeNoticeTimer;
+function blackRecipeNotice(){
+ if(!BLACK_ONLY)return;
+ const status=$('recipeSource');
+ clearTimeout(recipeNoticeTimer);
+ status.classList.add('recipe-manual-live');
+ recipeNoticeTimer=setTimeout(()=>status.classList.remove('recipe-manual-live'),5500);
+}
 async function refreshViewer({silent=false,urgent=false}={}){
  const button=$('refreshRecipes'),e=$('recipeSource');
+ if(inventoryEditBlocker?.()){
+  if(!silent){e.textContent='手持ち素材の入力を確定してから、もう一度更新してください。';blackRecipeNotice();}
+  return;
+ }
  if(button.disabled){if(urgent)queuedRecipeRefresh=true;return;}
  lastRecipeRefresh=Date.now();
- button.disabled=true;if(!silent)e.textContent='最新レシピを取得中…';
+ button.disabled=true;if(!silent){e.textContent='最新レシピを取得中…';blackRecipeNotice();}
  try{
   const result=await loadWithSource();
   if(snapshot(result.data)!==snapshot(data)){
+   // Editing may have started while the recipe request was in flight.
+   if(inventoryEditBlocker?.()){
+    if(!silent){e.textContent='手持ち素材の入力を確定してから、もう一度更新してください。';blackRecipeNotice();}
+    return;
+   }
    if(!BLACK_ONLY&&configuredExtraCode(result.data)!==configuredExtraCode(data)){lockExtra();}
    const saved=preservedQuantities(),counts=new Map(),scroll=$('recipes').scrollTop;
    for(const c of visibleCategories(result.data))for(const r of c.recipes){const k=entryKey(c.name,r);counts.set(k,(counts.get(k)||0)+1);}
@@ -161,6 +178,7 @@ async function refreshViewer({silent=false,urgent=false}={}){
  }catch{if(!silent){e.className='muted fallback';e.textContent='更新できませんでした。現在のレシピを保持しています。';}}
  finally{
   button.disabled=false;
+  if(!silent)blackRecipeNotice();
   if(queuedRecipeRefresh){queuedRecipeRefresh=false;void refreshViewer({silent:true,urgent:true});}
  }
 }
@@ -446,7 +464,7 @@ function formatLabor(plan,multiplier=1n){
  return (plan.known?'登録済み '+fmt(plan.amount*multiplier)+' ／ ':'')+'未設定：'+[...plan.unknown].join('、');
 }
 const POTION_RECOVERY=500n;
-let refreshStockLabor=null,refreshStockInputs=null,refreshInventoryEditor=null;
+let refreshStockLabor=null,refreshStockInputs=null,refreshInventoryEditor=null,inventoryEditBlocker=null;
 function formatPotions(plan,multiplier=1n,available=stockAmount($('laborAvailable').value)){
  if(available===null)return '現在の労働力は0以上の整数で入力';
  const deficit=plan.amount*multiplier-available;
@@ -658,7 +676,7 @@ function inventoryKeypad(){
 }
 // Dedicated editor shares stock with the reverse calculator, not with the public recipe catalog.
 function renderInventoryEditor(categories){
- const root=$('inventoryEditor');root.replaceChildren();refreshInventoryEditor=null;
+ const root=$('inventoryEditor');root.replaceChildren();refreshInventoryEditor=null;inventoryEditBlocker=null;
  if(activeMode!=='hidden'||!extraUnlocked)return;
  const status=el('p','muted personal-stock-status');status.id='inventoryStatus';status.setAttribute('role','status');
  if(!stockReverse.loaded){
@@ -716,7 +734,12 @@ function renderInventoryEditor(categories){
   try{
    for(const [name,row] of fields)if(!commit(name,row)){
     status.textContent=invalidStockMessage+' 前の保存は変更していません。';
-    if(!row.label.hidden)row.input.focus();
+    if(row.label.hidden){
+     search.value='';only=intermediateOnly=false;
+     entered.setAttribute('aria-pressed','false');intermediateFilter.setAttribute('aria-pressed','false');applyFilter();
+    }
+    status.textContent=name+'：'+status.textContent;
+    row.input.focus();
     return;
    }
    const count=writePersonalStock(stockReverse.stock);
@@ -732,7 +755,7 @@ function renderInventoryEditor(categories){
    status.textContent=fmt(saved.size)+'種類の手持ち素材を読み込みました。';
   }catch{status.textContent='このブラウザの保存データを読み込めませんでした。';}
  });
- const clear=btn('在庫をクリア','subtle-button',()=>{
+ const clear=btn('入力欄を空にする','subtle-button',()=>{
   stockReverse.stock.clear();for(const row of fields.values())row.dirty=false;refresh();
   status.textContent='入力をクリアしました。保存済みの数は変更していません。';
  });
@@ -801,9 +824,10 @@ function renderInventoryEditor(categories){
   if(first){first.focus();first.select();}
  };
  controls.append(search,entered,intermediateFilter);actions.append(save,restore,clear);
- const help=el('p','muted','数量欄に 120+80-30 と入れて Enter、または欄の外を押すと 170 になります。画面の数字キーで入力するなら、各素材の「電卓」を押してください。');help.id='inventoryArithmeticHelp';
- root.append(el('p','muted','原材料も中間素材も登録できます。保存はこのブラウザのみ。作れる数の逆算は、これまでどおり手持ちの原材料だけを使います。'),help,controls,tally,grid,actions,status,keypad.dialog);
+ const help=el('p','muted','「電卓」で計算するか、数量欄に 120+80−30 と直接入力できます。空欄は0です。');help.id='inventoryArithmeticHelp';
+ root.append(el('p','muted','素材の数を入力し、下の「手持ち素材を保存」を押してください。保存先はこのブラウザだけです。'),help,controls,tally,grid,actions,status,keypad.dialog);
  refreshInventoryEditor=refresh;
+ inventoryEditBlocker=()=>keypad.dialog.open||[...fields.values()].some(row=>row.dirty)||(hiddenWorkspaceIs('inventory')&&root.contains(document.activeElement)&&document.activeElement===search);
  if(hiddenWorkspaceIs('inventory'))refresh();
 }
 function stockPickerTerms(value){return searchKey(value).trim().split(/\s+/).filter(Boolean);}
@@ -1054,7 +1078,7 @@ function renderStockReverse(root,categories){
   syncOptions();renderFields();
  }
  picker.append(partRows,addPart,openInventory);form.append(picker,list);overview.append(result,next,labor,potions,shortages,stepsTitle,steps,warning);
- card.append(el('h3','','手持ち素材から逆算'),el('p','muted','複数のパーツを選ぶと、入力した組み合わせを1セットとしてまとめて逆算します。登録レシピのある中間素材は作る前提です。在庫の空欄は0扱いです。'),form,overview,actions,status,fallback);
+ card.append(el('h3','','手持ち素材から逆算'),el('p','muted','パーツを選び、原材料の手持ち数を入れると、最大でいくつ作れるか分かります。複数パーツは1セットとして数えます。中間素材は作る前提で、手持ち分は差し引きません。'),form,overview,actions,status,fallback);
  root.append(card);refreshStockLabor=refreshOutcome;
  refreshStockInputs=()=>{
   for(const [name,{input}] of fields)input.value=stockReverse.stock.get(name)??'';
@@ -2297,7 +2321,7 @@ async function init(){
    const input=$('laborAvailable');stockFieldValue(input);
    const available=stockAmount(input.value);
    input.setAttribute('aria-invalid',String(available===null));
-   if(BLACK_ONLY)$('blackLaborDisclosure').querySelector('.black-labor-current').textContent=available>0n?' '+fmt(available):'';
+    if(BLACK_ONLY)$('blackLaborDisclosure').querySelector('.black-labor-current').textContent=available>0n?' '+fmt(available):'';
    renderCraftLabor(inputs.some(entry=>entry.q>0));refreshStockLabor?.();scheduleMaterialFit();
   };
   if(BLACK_ONLY){
