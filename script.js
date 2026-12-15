@@ -2044,7 +2044,7 @@ function showPublicTab(tab){
  $('publicRecipeRefresh').hidden=!craft||!data;
  $('craft-heading').textContent=coin?'コイン計算':quote?'見積もり計算':activeMode==='hidden'?'黒市民専用クラフト一覧':'クラフト一覧';
  $('calculatorTitle').textContent=coin?'コイン計算機':quote?'見積計算機':'クラフト素材計算機';
- document.title='SDC | '+$('calculatorTitle').textContent;
+ document.title='SDC | '+(craft?'素材計算':$('calculatorTitle').textContent);
  if(quote){renderQuoteCatalog();updateQuote();}
  if(coin)updateCoin();
  if(craft)scheduleMaterialFit();
@@ -2380,6 +2380,7 @@ async function init(){
  if(BLACK_ONLY){
   document.body.classList.add('black-only');
   document.title='黒市民専用計算機';
+  $('siteFavicon').href='tab-black-v1.svg';
   setupBlackCompactHeader();
  }
  try{

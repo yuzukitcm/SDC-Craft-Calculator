@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="plate" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#173d69"/><stop offset="1" stop-color="#081325"/>
+    </linearGradient>
+    <linearGradient id="fin" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#e7faff"/><stop offset=".48" stop-color="#80d9ff"/><stop offset="1" stop-color="#479bff"/>
+    </linearGradient>
+  </defs>
+  <path d="M15 3h34l12 12v34L49 61H15L3 49V15Z" fill="url(#plate)" stroke="#63bdff" stroke-width="4"/>
+  <path d="M9 44c6-8 14-11 19-12 1-10 6-18 15-23-3 9-2 14 2 21 5 1 10 4 13 7-11-2-19 0-27 5-8 5-16 6-22 2Z" fill="url(#fin)"/>
+  <path d="M15 52c9 0 14-2 21-6 6-4 12-5 20-4l-6 6c-5-1-9 1-13 3-8 5-15 6-22 1Z" fill="#3397ff"/>
+</svg>
