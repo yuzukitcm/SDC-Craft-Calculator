@@ -1919,7 +1919,7 @@ async function scanOCR(){
   const prepared=await prepareOCRImage(file,ocrCrop);const bytes=await prepared.arrayBuffer();const partBytes=ocrPartCrop?await (await prepareOCRImage(file,ocrPartCrop)).arrayBuffer():null;const headerBytes=$('ocrMode').value==='game'?await (await prepareOCRImage(file,{x:.392,y:.301,w:.23,h:.035})).arrayBuffer():null;if(job!==ocrJob)return;
   const frame=el('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.title='画像文字認識';ocrFrame=frame;
   frame.onload=()=>{if(job!==ocrJob)return;frame.contentWindow.postMessage({kind:'sdc-ocr-start',job,bytes,partBytes,headerBytes,type:prepared.type,mode:$('ocrMode').value,known:materialNames(data),tightCrop:$('ocrMode').value==='game'&&ocrCrop?.x===.424&&ocrCrop?.w===.194,knownParts:[...new Set([...allCategories(data).flatMap(c=>c.recipes.map(r=>r.name)),...materialNames(data)])]},'*',[bytes,...(partBytes?[partBytes]:[]),...(headerBytes?[headerBytes]:[])]);};
-  frame.src='ocr-frame.html?v=6';document.body.append(frame);
+  frame.src='ocr-frame.html?v=7';document.body.append(frame);
   ocrTimer=setTimeout(()=>{if(job===ocrJob){stopOCR();$('ocrStatus').textContent='読み取りがタイムアウトしました。画像を小さくするか、文字を手入力してください。';}},180000);
  }catch(e){if(job===ocrJob){stopOCR();$('ocrStatus').textContent='画像を読み込めませんでした。';}}
 }

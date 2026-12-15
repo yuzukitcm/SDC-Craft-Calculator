@@ -86,7 +86,7 @@ function nameResult(results,known){
   return [...new Set([text,...jp.map(s=>s.trim())])].map(text=>({text,confidence:Number(r.confidence)||0}));
  }).filter(r=>/[\p{L}]/u.test(r.text)&&!/所持|労働|素材不足|^素材$|^必要数$/.test(r.text));
  const matches=[...new Set(names.map(n=>exact.get(normalize(n.text))).filter(Boolean))];
- if(matches.length===1)return {name:matches[0],note:''};
+ if(matches.length===1)return {name:matches[0],note:'',exact:true};
  if(matches.length>1)return {name:'',note:'素材名の候補が一致しません：'+matches.join(' / ')};
  names.sort((a,b)=>b.confidence-a.confidence);
  if(!names.length)return {name:'',note:'素材名を確認してください。'};
@@ -95,6 +95,15 @@ function nameResult(results,known){
  if(near.length>1)return {name:'',note:'登録済み候補が一致しません：'+near.join(' / ')};
  const raw=names[0].text,match=matchRegisteredName(raw,known);
  return {name:raw,note:'未照合の名称（画像で確認）'+(match.suggestions.length?'。登録済み候補：'+match.suggestions.join(' / '):'')};
+}
+function reconcileOutputName(output,header,known){
+ // An exact, independent heading can correct a small kana prefix read from the output icon.
+ // Do not replace a registered output or substitute an unrelated heading for a new part.
+ if(!output.name||!header.exact||known.includes(output.name))return output;
+ const raw=normalize(output.name), name=normalize(header.name);
+ const prefix=raw.endsWith(name)?raw.slice(0,raw.length-name.length):'';
+ if(name.length<3||!/^\p{Script=Katakana}{1,2}$/u.test(prefix))return output;
+ return {name:header.name,note:'出力欄は「'+output.name+'」。登録済みの見出しと照合しました。画像と照合してください。'};
 }
 window.addEventListener('message',async e=>{
  if(started||e.source!==parent||e.data?.kind!=='sdc-ocr-start')return;
@@ -129,6 +138,7 @@ window.addEventListener('message',async e=>{
    if(headerBytes&&(!output.name||!partKnown.includes(output.name))){
     stage='レシピ見出しを照合中…';try{header=await readPartRegion(headerBytes);}catch{}
    }
+   output=reconcileOutputName(output,header,partKnown);
    // 出力アイテム名が優先。見出しは出力名を認識できない場合だけ補助として使用。
    if(output.name){partName=output.name;partNote=output.note;if(header.name&&header.name!==output.name)partNote=[partNote,'見出し候補：'+header.name].filter(Boolean).join(' / ');}
    else if(header.name){partName=header.name;partNote='レシピ見出しから取得。出力アイテム名を確認してください。';}
